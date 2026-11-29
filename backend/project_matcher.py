@@ -211,7 +211,7 @@ _NON_IT_NOISE_RE = re.compile(
     r"instruktur|tutor|kursus|mengajar|internal tester|google playstore|qa tester|"
     r"digital marketing|business development|social media|content writer|copywriter|"
     r"technical writer|tehnikal writer|desain logo|video editor|edit video|"
-    r"cara aktivasi windows|angka romawi)\b",
+    r"jurusan|program studi|prodi|kampus terbaik|universitas terbaik|alumni|fakultas|beasiswa|wisuda|peluang kerja|masa depan karier|kisah sukses|jadi ceo|anak tukang|cara aktivasi windows|angka romawi)\b",
     re.IGNORECASE,
 )
 
@@ -327,10 +327,10 @@ def _scrape_rss_query(query_str: str, default_source: str, keyword: str, max_res
 
             # Hilangkan suffix nama media di ujung judul Google News agar bersih
             clean_title = re.sub(r"\s+-\s+[^-]+$", "", title).strip() or title
-            context_desc = f"{desc} | Instansi/Sumber: {src_name} | Pengadaan & Proyek IT B2B Indonesia"
-
-            if not _is_valid_indo_b2b(clean_title, context_desc, link):
+            raw_check_desc = f"{desc} | {src_name}"
+            if not _is_valid_indo_b2b(clean_title, raw_check_desc, link):
                 continue
+            context_desc = f"{desc} | Instansi/Sumber: {src_name} | Pengadaan & Proyek IT B2B Indonesia"
 
             fit = _score_b2b_fit(clean_title, context_desc, is_official_tender=True)
             if fit.get("confidence_score", 0) < 65:
