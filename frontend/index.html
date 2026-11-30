@@ -481,18 +481,61 @@
                 <div id="form-keyword" class="hidden space-y-2.5">
                     <div>
                         <label class="bb-label">Mode Pencarian</label>
-                        <select id="kw-mode" class="ddc-field">
+                        <select id="kw-mode" onchange="applyKeywordTabFilters()" class="ddc-field">
                             <option value="/api/v1/keyword/search">Keyword Search (Related)</option>
                             <option value="/api/v1/keyword/trending">Trending Topic (Rising)</option>
                         </select>
                     </div>
                     <div>
                         <label class="bb-label">Keyword / Kategori</label>
-                        <input id="kw-input" type="text" value="karhutla" class="ddc-field">
+                        <input id="kw-input" type="text" value="karhutla"
+                               oninput="applyKeywordTabFilters()"
+                               onkeydown="if(event.key==='Enter'){event.preventDefault(); applyKeywordTabFilters(true);}"
+                               class="ddc-field">
                     </div>
                     <div>
                         <label class="bb-label">Jumlah Data</label>
-                        <input id="kw-limit" type="number" value="30" min="1" class="ddc-field">
+                        <input id="kw-limit" type="number" value="30" min="1" onchange="applyKeywordTabFilters()" class="ddc-field">
+                    </div>
+
+                    <div class="p-2 bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-2">
+                        <div class="flex items-center justify-between font-mono text-[10px] text-[var(--bb-cyan)]">
+                            <span>FILTER GRAFIK &amp; DATA</span>
+                            <button type="button" onclick="resetKeywordTabFilters()" class="text-[var(--bb-red)] hover:underline">
+                                [RESET]
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <div>
+                                <label class="bb-label">Sumber Data</label>
+                                <select id="kw-filter-source" onchange="applyKeywordTabFilters(true)" class="ddc-field !py-1 !px-1.5 !text-[10px]">
+                                    <option value="auto" selected>Otomatis (Scrape / DB)</option>
+                                    <option value="db_kw">DB Keyword &amp; Tren</option>
+                                    <option value="db_all">DB Berita + Sosmed</option>
+                                    <option value="scrape">Hasil Scrape Terakhir</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="bb-label">Rentang Waktu</label>
+                                <select id="kw-filter-time" onchange="applyKeywordTabFilters(true)" class="ddc-field !py-1 !px-1.5 !text-[10px]">
+                                    <option value="all" selected>ALL TIME</option>
+                                    <option value="1d">24 JAM</option>
+                                    <option value="3d">3 HARI</option>
+                                    <option value="7d">7 HARI</option>
+                                    <option value="30d">30 HARI</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" onclick="applyKeywordTabFilters(true)"
+                                    class="bb-btn w-full !py-1.5 !text-[10px] border border-[var(--bb-cyan)] text-[var(--bb-cyan)] hover:bg-[var(--bb-panel-hover)]">
+                                🔍 FILTER GRAFIK
+                            </button>
+                            <button type="button" onclick="resetKeywordTabFilters()"
+                                    class="bb-btn w-full !py-1.5 !text-[10px] border border-[var(--bb-border-strong)] text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                                ↺ GRAFIK GLOBAL
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -521,7 +564,7 @@
                 <div id="form-sosmed" class="hidden space-y-2.5">
                     <div>
                         <label class="bb-label">Platform Sosmed</label>
-                        <select id="sm-platform" onchange="toggleSosmedOptions()" class="ddc-field">
+                        <select id="sm-platform" onchange="toggleSosmedOptions(); applySosmedTabFilters();" class="ddc-field">
                             <option value="instagram">Instagram</option>
                             <option value="facebook">Facebook</option>
                             <option value="tiktok">TikTok</option>
@@ -531,7 +574,7 @@
                     </div>
                     <div id="sm-engine-box">
                         <label class="bb-label">Engine</label>
-                        <select id="sm-engine" class="ddc-field">
+                        <select id="sm-engine" onchange="applySosmedTabFilters()" class="ddc-field">
                             <option value="apify">Apify Actor</option>
                             <option value="diffbot">Diffbot Analyze</option>
                         </select>
@@ -545,11 +588,54 @@
                     </div>
                     <div>
                         <label class="bb-label">Keyword / Hashtag / URL</label>
-                        <input id="sm-input" type="text" value="kebakaranhutan" class="ddc-field">
+                        <input id="sm-input" type="text" value="kebakaranhutan"
+                               oninput="applySosmedTabFilters()"
+                               onkeydown="if(event.key==='Enter'){event.preventDefault(); applySosmedTabFilters(true);}"
+                               class="ddc-field">
                     </div>
                     <div>
                         <label class="bb-label">Jumlah Data</label>
-                        <input id="sm-limit" type="number" value="15" min="1" class="ddc-field">
+                        <input id="sm-limit" type="number" value="15" min="1" onchange="applySosmedTabFilters()" class="ddc-field">
+                    </div>
+
+                    <div class="p-2 bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-2">
+                        <div class="flex items-center justify-between font-mono text-[10px] text-[var(--bb-cyan)]">
+                            <span>FILTER GRAFIK &amp; DATA SOSMED</span>
+                            <button type="button" onclick="resetSosmedTabFilters()" class="text-[var(--bb-red)] hover:underline">
+                                [RESET]
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <div>
+                                <label class="bb-label">Sumber Data</label>
+                                <select id="sm-filter-source" onchange="applySosmedTabFilters(true)" class="ddc-field !py-1 !px-1.5 !text-[10px]">
+                                    <option value="auto" selected>Otomatis (Scrape / DB)</option>
+                                    <option value="db_platform">DB Platform Terpilih</option>
+                                    <option value="db_all_sosmed">Semua Sosmed DB</option>
+                                    <option value="scrape">Hasil Scrape Terakhir</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="bb-label">Rentang Waktu</label>
+                                <select id="sm-filter-time" onchange="applySosmedTabFilters(true)" class="ddc-field !py-1 !px-1.5 !text-[10px]">
+                                    <option value="all" selected>ALL TIME</option>
+                                    <option value="1d">24 JAM</option>
+                                    <option value="3d">3 HARI</option>
+                                    <option value="7d">7 HARI</option>
+                                    <option value="30d">30 HARI</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" onclick="applySosmedTabFilters(true)"
+                                    class="bb-btn w-full !py-1.5 !text-[10px] border border-[var(--bb-cyan)] text-[var(--bb-cyan)] hover:bg-[var(--bb-panel-hover)]">
+                                🔍 FILTER GRAFIK
+                            </button>
+                            <button type="button" onclick="resetSosmedTabFilters()"
+                                    class="bb-btn w-full !py-1.5 !text-[10px] border border-[var(--bb-border-strong)] text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                                ↺ GRAFIK GLOBAL
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -997,9 +1083,6 @@
     </div>
 </div>
 
-<!-- =========================================================================
-     COMMAND & KEYBOARD SHORTCUT REFERENCE MODAL
-     ========================================================================= -->
 <div id="bb-help-modal" onclick="if(event.target===this) bbToggleHelpModal(false)"
      class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[1px] flex items-center justify-center p-4">
     <div class="bb-panel w-full max-w-2xl border-[var(--bb-amber)]">

@@ -676,7 +676,7 @@ _NON_SW_PROCUREMENT_RE = re.compile(
     r"\b(konsultan\s+individu|tenaga\s+ahli|tenaga\s+sub\s+profesional|tenaga\s+pendukung|"
     r"tenaga\s+teknis|perorangan|workshop|pelatihan|bimtek|bimbingan\s+teknis|seminar|webinar|"
     r"awareness|sosialisasi|event\s+organizer|navigasi\s+bawah\s+air|catering|cleaning\s+service|"
-    r"alat\s+tulis|konstruksi|pembangunan\s+gedung|renovasi|perangkat\s+keras|"
+    r"alat\s+tulis|konstruksi|pembangunan\s+gedung|renovasi|perangkat\s+keras|seat\s+management|adsense|wtb|"
     r"pengadaan\s+(?:laptop|komputer|pc|server|storage|switch|router|printer|cctv|ups))\b",
     re.I,
 )
