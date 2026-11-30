@@ -642,7 +642,7 @@ let currentTab = 'supabase';
                                 item.judul || item.title || item.caption || item.content ||
                                 item.isi_berita || item.text || item.teks || ''
                             ).replace(/\s+/g, ' ').trim();
-                        if (!title || !isIdContent(title)) return;
+                        if (!title || (!isFiltered && !isIdContent(title))) return;
                         const key = title.toLowerCase().slice(0, 38);
                         if (seen.has(key)) return;
                         seen.add(key);
@@ -1058,10 +1058,21 @@ let currentTab = 'supabase';
                     pplMap[cleanAuth] = (pplMap[cleanAuth] || 0) + 1;
                 }
 
-                const titleCand = String(r.title || r.content || r.keyword || r.name || r.summary || 'Konten Data').trim();
+                const cleanCand = (v) => {
+                    const s = String(v ?? '').replace(/\s+/g, ' ').trim();
+                    return (!s || /^tidak tersedia$/i.test(s) || /^null$/i.test(s)) ? '' : s;
+                };
+                const titleCand = cleanCand(r.title) || cleanCand(r.caption) || cleanCand(r.content) || cleanCand(r.text) || cleanCand(r.keyword) || cleanCand(r.name) || cleanCand(r.summary);
                 const shortTitle = titleCand.substring(0, 50);
-                const engScore = (parseInt(r.likes_count) || 0) + (parseInt(r.comments_count) || 0) + (parseInt(r.shares_count) || 0) + (parseInt(r.views_count) || 0) + (parseInt(r.search_volume) || 0) + (parseInt(r.popularity) || 0) || Math.max(titleCand.length, 25);
-                if (shortTitle && !seenTitles.has(shortTitle) && isIndonesianText(titleCand)) {
+                const engScore =
+                    (parseInt(r.likes_count ?? r.likes) || 0) +
+                    (parseInt(r.comments_count ?? r.comments) || 0) * 2 +
+                    (parseInt(r.shares_count ?? r.shares) || 0) * 3 +
+                    (parseInt(r.views_count ?? r.views ?? r.play_count) || 0) +
+                    (parseInt(r.search_volume) || 0) +
+                    (parseInt(r.popularity) || 0) ||
+                    Math.max(titleCand.length, 25);
+                if (shortTitle && !seenTitles.has(shortTitle)) {
                     seenTitles.add(shortTitle);
                     viralList.push({ title: shortTitle, engagement: engScore });
                 }
@@ -1075,14 +1086,16 @@ let currentTab = 'supabase';
                     }
                 });
 
-                if (r.keyword || r.normalized_keyword) {
-                    const kwName = String(r.keyword || r.normalized_keyword);
-                    const vol = parseInt(r.search_volume || r.popularity || r.trend_score || 100) || 100;
-                    kwMap[kwName] = Math.max(kwMap[kwName] || 0, vol);
-                } else {
-                    const words = String(r.title || r.content || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/);
-                    const stop = new Set(['yang','dan','di','ke','dari','ini','itu','untuk','dengan','pada','dalam','tidak','bisa','akan','ada','oleh','juga','karena','saat','lebih','atau','sudah','jadi','kata','tahun','indonesia','tersedia','http','https','com','www']);
-                    words.forEach(w => { if (w.length >= 4 && !stop.has(w) && isNaN(w)) kwMap[w] = (kwMap[w] || 0) + 1; });
+                const validKw = cleanCand(r.keyword) || cleanCand(r.normalized_keyword);
+                if (validKw) {
+                    const vol = parseInt(r.search_volume || r.popularity || r.trend_score || 0) || 0;
+                    kwMap[validKw] = vol > 0 ? Math.max(kwMap[validKw] || 0, vol) : (kwMap[validKw] || 0) + 1;
+                }
+                const bodyForWords = cleanCand(r.title) || cleanCand(r.caption) || cleanCand(r.content) || cleanCand(r.text);
+                if (bodyForWords) {
+                    const words = bodyForWords.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/);
+                    const stop = new Set(['yang','dan','di','ke','dari','ini','itu','untuk','dengan','pada','dalam','tidak','bisa','akan','ada','oleh','juga','karena','saat','lebih','atau','sudah','jadi','kata','tahun','indonesia','tersedia','http','https','com','www','instagram','post','reel','video','foto','gambar','lihat','selengkapnya']);
+                    words.forEach(w => { if (w.length >= 3 && !stop.has(w) && isNaN(w)) kwMap[w] = (kwMap[w] || 0) + 1; });
                 }
 
                 const d = extractRowDate(r);
@@ -1111,7 +1124,7 @@ let currentTab = 'supabase';
         async function loadAnalyticsCharts(force = false) {
             try {
                 if (!BASE_ANALYTICS || force) {
-                    const res = await fetch('/api/v1/warehouse/analytics');
+                    const res = await fetch(force ? `/api/v1/warehouse/analytics?t=${Date.now()}` : '/api/v1/warehouse/analytics');
                     const json = await res.json();
                     BASE_ANALYTICS = json.analytics || {};
                 }
@@ -1163,6 +1176,227 @@ let currentTab = 'supabase';
             const _tasks = [refreshTelemetry(), loadAnalyticsCharts(true)];
             if (currentTab === 'supabase' || currentTab === 'bank') _tasks.push(executeAction(true));
             await Promise.all(_tasks);
+        }
+
+
+        async function applyKeywordTabFilters(forceFetch = false) {
+            if (currentTab !== 'keyword') return;
+            const status = document.getElementById('status-text');
+            const q = (document.getElementById('kw-input')?.value || '').trim();
+            const modeVal = document.getElementById('kw-mode')?.value || '';
+            const srcMode = document.getElementById('kw-filter-source')?.value || 'auto';
+            const timePreset = document.getElementById('kw-filter-time')?.value || 'all';
+            const lim = Math.max(parseInt(document.getElementById('kw-limit')?.value) || 30, 1);
+
+            let pool = [];
+            try {
+                if (srcMode === 'scrape') {
+                    pool = Array.isArray(window.__LAST_KEYWORD_ROWS) ? [...window.__LAST_KEYWORD_ROWS] : [];
+                } else if (srcMode === 'db_all') {
+                    if (forceFetch || !DOMAIN_ROWS_CACHE['berita'] || !DOMAIN_ROWS_CACHE['instagram']) {
+                        const [rNews, rIg, rTw] = await Promise.all([
+                            fetch('/api/v1/warehouse/records?category=berita&limit=300').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+                            fetch('/api/v1/warehouse/records?category=instagram&limit=200').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+                            fetch('/api/v1/warehouse/records?category=twitter&limit=200').then(r => r.ok ? r.json() : { data: [] }).catch(() => ({ data: [] })),
+                        ]);
+                        DOMAIN_ROWS_CACHE['berita'] = rNews.data || [];
+                        DOMAIN_ROWS_CACHE['instagram'] = rIg.data || [];
+                        DOMAIN_ROWS_CACHE['twitter'] = rTw.data || [];
+                    }
+                    pool = [
+                        ...(DOMAIN_ROWS_CACHE['berita'] || []),
+                        ...(DOMAIN_ROWS_CACHE['instagram'] || []),
+                        ...(DOMAIN_ROWS_CACHE['twitter'] || []),
+                    ];
+                } else {
+                    if (forceFetch || !DOMAIN_ROWS_CACHE['keyword_trending']) {
+                        const res = await fetch('/api/v1/warehouse/records?category=keyword_trending&search_query=&limit=500');
+                        const json = await res.json();
+                        DOMAIN_ROWS_CACHE['keyword_trending'] = json.data || [];
+                    }
+                    const dbKw = DOMAIN_ROWS_CACHE['keyword_trending'] || [];
+                    const scrapedKw = Array.isArray(window.__LAST_KEYWORD_ROWS) ? window.__LAST_KEYWORD_ROWS : [];
+                    pool = srcMode === 'db_kw' ? [...dbKw] : [...scrapedKw, ...dbKw];
+                }
+            } catch (e) {
+                console.error('Gagal memuat pool keyword:', e);
+            }
+
+            const now = Date.now();
+            const windowMsMap = { '1d': 86400000, '3d': 3 * 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 };
+            const maxAgeMs = windowMsMap[timePreset] || 0;
+
+            const isTrendingMode = modeVal.includes('trending');
+            const filtered = pool.filter(r => {
+                const rowText = Object.values(r || {}).join(' ').toLowerCase();
+                if (q && !rowText.includes(q.toLowerCase())) return false;
+                if (srcMode === 'db_kw' && modeVal) {
+                    const hasModeTag = rowText.includes('trending') || rowText.includes('rising');
+                    if (isTrendingMode && !hasModeTag && (r.source || r.tool)) {
+                        const srcStr = String(r.source || r.tool || '').toLowerCase();
+                        if (srcStr.includes('search') && !srcStr.includes('trend')) return false;
+                    }
+                }
+                if (maxAgeMs > 0) {
+                    const d = extractRowDate(r);
+                    if (!d || (now - d.getTime()) > maxAgeMs) return false;
+                }
+                return true;
+            });
+
+            const displayed = filtered.slice(0, lim);
+            renderTable(displayed);
+            const rowCountEl = document.getElementById('row-count');
+            if (rowCountEl) rowCountEl.innerText = displayed.length;
+
+            const labels = [
+                q ? `Keyword: "${q}"` : '',
+                srcMode !== 'auto' ? `Sumber: ${srcMode}` : '',
+                timePreset !== 'all' ? `Waktu: ${timePreset.toUpperCase()}` : ''
+            ].filter(Boolean);
+
+            if (filtered.length === 0) {
+                if (status) status.innerText = `⚠ 0 baris cocok di Keyword & Trend untuk "${q || '-'}" — klik [GRAFIK GLOBAL] atau jalankan <GO>.`;
+                if (BASE_ANALYTICS) renderChartsFromObject(BASE_ANALYTICS, false);
+                return;
+            }
+
+            const reactiveAn = buildReactiveAnalyticsFromRows(filtered, '', 'keyword_trending');
+            if (BASE_ANALYTICS) {
+                if (!reactiveAn.locations?.length) reactiveAn.locations = BASE_ANALYTICS.locations || [];
+                if (!reactiveAn.top_people?.length) reactiveAn.top_people = BASE_ANALYTICS.top_people || [];
+                if (!reactiveAn.top_hashtags?.length) reactiveAn.top_hashtags = BASE_ANALYTICS.top_hashtags || [];
+            }
+            renderChartsFromObject(reactiveAn, true, `[${labels.join(' • ') || 'Keyword & Trend'}] (${filtered.length} baris)`);
+            if (status) {
+                status.innerText = `✅ Menampilkan ${displayed.length} dari ${filtered.length} baris Keyword & Trend${labels.length ? ' • [' + labels.join(', ') + ']' : ''}.`;
+            }
+        }
+
+        function resetKeywordTabFilters() {
+            const kwInput = document.getElementById('kw-input');
+            const srcSel = document.getElementById('kw-filter-source');
+            const timeSel = document.getElementById('kw-filter-time');
+            if (kwInput) kwInput.value = '';
+            if (srcSel) srcSel.value = 'auto';
+            if (timeSel) timeSel.value = 'all';
+            window.__LAST_KEYWORD_ROWS = null;
+            if (BASE_ANALYTICS) {
+                renderChartsFromObject(BASE_ANALYTICS, false);
+            } else {
+                loadAnalyticsCharts(true);
+            }
+            const status = document.getElementById('status-text');
+            if (status) status.innerText = '✅ Filter Keyword & Trend direset ke grafik global.';
+        }
+
+
+        async function applySosmedTabFilters(forceFetch = false) {
+            if (currentTab !== 'sosmed') return;
+            const status = document.getElementById('status-text');
+            const pf = document.getElementById('sm-platform')?.value || 'instagram';
+            const eng = (document.getElementById('sm-engine')?.value || '').toLowerCase();
+            const qRaw = (document.getElementById('sm-input')?.value || '').trim();
+            const srcMode = document.getElementById('sm-filter-source')?.value || 'auto';
+            const timePreset = document.getElementById('sm-filter-time')?.value || 'all';
+            const lim = Math.max(parseInt(document.getElementById('sm-limit')?.value) || 15, 1);
+
+            let pool = [];
+            try {
+                if (srcMode === 'scrape') {
+                    pool = Array.isArray(window.__LAST_SOSMED_ROWS) ? [...window.__LAST_SOSMED_ROWS] : [];
+                } else if (srcMode === 'db_all_sosmed') {
+                    const platforms = ['instagram', 'facebook', 'tiktok', 'twitter', 'linkedin'];
+                    await Promise.all(platforms.map(async (p) => {
+                        if (forceFetch || !DOMAIN_ROWS_CACHE[p]) {
+                            const res = await fetch(`/api/v1/warehouse/records?category=${encodeURIComponent(p)}&limit=200`);
+                            const json = res.ok ? await res.json() : { data: [] };
+                            DOMAIN_ROWS_CACHE[p] = json.data || [];
+                        }
+                    }));
+                    pool = platforms.flatMap(p => DOMAIN_ROWS_CACHE[p] || []);
+                } else {
+                    if (forceFetch || !DOMAIN_ROWS_CACHE[pf]) {
+                        const res = await fetch(`/api/v1/warehouse/records?category=${encodeURIComponent(pf)}&search_query=&limit=500`);
+                        const json = res.ok ? await res.json() : { data: [] };
+                        DOMAIN_ROWS_CACHE[pf] = json.data || [];
+                    }
+                    const dbRows = DOMAIN_ROWS_CACHE[pf] || [];
+                    const scrapedRows = (Array.isArray(window.__LAST_SOSMED_ROWS) && window.__LAST_SOSMED_PLATFORM === pf)
+                        ? window.__LAST_SOSMED_ROWS
+                        : [];
+                    pool = srcMode === 'db_platform' ? [...dbRows] : [...scrapedRows, ...dbRows];
+                }
+            } catch (e) {
+                console.error('Gagal memuat pool sosmed:', e);
+            }
+
+            const now = Date.now();
+            const windowMsMap = { '1d': 86400000, '3d': 3 * 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 };
+            const maxAgeMs = windowMsMap[timePreset] || 0;
+            const qClean = qRaw.replace(/^#+/, '').toLowerCase();
+
+            const filtered = pool.filter(r => {
+                const rowText = Object.values(r || {}).join(' ').toLowerCase();
+                if (qClean && !rowText.includes(qClean)) return false;
+                if (srcMode === 'db_platform' && eng && pf !== 'linkedin') {
+                    const toolStr = String(r.tool || r.engine || r.source || '').toLowerCase();
+                    if (toolStr && (toolStr.includes('apify') || toolStr.includes('diffbot')) && !toolStr.includes(eng)) {
+                        return false;
+                    }
+                }
+                if (maxAgeMs > 0) {
+                    const d = extractRowDate(r);
+                    if (!d || (now - d.getTime()) > maxAgeMs) return false;
+                }
+                return true;
+            });
+
+            const displayed = filtered.slice(0, lim);
+            renderTable(displayed);
+            const rowCountEl = document.getElementById('row-count');
+            if (rowCountEl) rowCountEl.innerText = displayed.length;
+
+            const labels = [
+                srcMode === 'db_all_sosmed' ? 'Platform: Semua Sosmed' : `Platform: ${pf.toUpperCase()}`,
+                qRaw ? `Query: "${qRaw}"` : '',
+                timePreset !== 'all' ? `Waktu: ${timePreset.toUpperCase()}` : ''
+            ].filter(Boolean);
+
+            if (filtered.length === 0) {
+                if (status) status.innerText = `⚠ 0 baris cocok di Social Media untuk "${qRaw || pf}" — klik [GRAFIK GLOBAL] atau jalankan <GO>.`;
+                if (BASE_ANALYTICS) renderChartsFromObject(BASE_ANALYTICS, false);
+                return;
+            }
+
+            const targetDomain = srcMode === 'db_all_sosmed' ? 'instagram' : pf;
+            const reactiveAn = buildReactiveAnalyticsFromRows(filtered, '', targetDomain);
+            if (BASE_ANALYTICS) {
+                if (!reactiveAn.locations?.length) reactiveAn.locations = BASE_ANALYTICS.locations || [];
+                if (!reactiveAn.top_people?.length) reactiveAn.top_people = BASE_ANALYTICS.top_people || [];
+                if (!reactiveAn.top_hashtags?.length) reactiveAn.top_hashtags = BASE_ANALYTICS.top_hashtags || [];
+            }
+            renderChartsFromObject(reactiveAn, true, `[${labels.join(' • ')}] (${filtered.length} baris)`);
+            if (status) {
+                status.innerText = `✅ Menampilkan ${displayed.length} dari ${filtered.length} baris Sosmed • [${labels.join(', ')}].`;
+            }
+        }
+
+        function resetSosmedTabFilters() {
+            const smInput = document.getElementById('sm-input');
+            const srcSel = document.getElementById('sm-filter-source');
+            const timeSel = document.getElementById('sm-filter-time');
+            if (smInput) smInput.value = '';
+            if (srcSel) srcSel.value = 'auto';
+            if (timeSel) timeSel.value = 'all';
+            window.__LAST_SOSMED_ROWS = null;
+            if (BASE_ANALYTICS) {
+                renderChartsFromObject(BASE_ANALYTICS, false);
+            } else {
+                loadAnalyticsCharts(true);
+            }
+            const status = document.getElementById('status-text');
+            if (status) status.innerText = '✅ Filter Social Media direset ke grafik global.';
         }
 
         async function onDomainChange() {
@@ -1262,8 +1496,7 @@ let currentTab = 'supabase';
                     if (!reactiveAn.locations?.length) reactiveAn.locations = BASE_ANALYTICS.locations || [];
                     if (!reactiveAn.top_people?.length) reactiveAn.top_people = BASE_ANALYTICS.top_people || [];
                     if (!reactiveAn.top_hashtags?.length) reactiveAn.top_hashtags = BASE_ANALYTICS.top_hashtags || [];
-                    if (!reactiveAn.top_viral?.length) reactiveAn.top_viral = BASE_ANALYTICS.top_viral || [];
-                }
+                    }
                 renderChartsFromObject(reactiveAn, true, `[${activeLabels.join(' • ')}] (${filtered.length} baris)`);
             } else if (BASE_ANALYTICS) {
                 const locTitle = document.getElementById('title-chart-loc');
@@ -1383,6 +1616,21 @@ let currentTab = 'supabase';
                         const s = json.confidence_summary || {};
                         applyProjectFilters();
                         status.innerText = `✅ Ditemukan ${rows.length} project • Fix Bisa Masuk: ${s.fix_bisa_masuk || 0} • Fifty-Fifty: ${s.fifty_fifty || 0} • Tidak Bisa: ${s.tidak_bisa || 0}`;
+                    } else if (currentTab === 'keyword') {
+                        window.__LAST_KEYWORD_ROWS = rows;
+                        window.__LAST_KEYWORD_QUERY = (document.getElementById('kw-input')?.value || '').trim();
+                        DOMAIN_ROWS_CACHE['keyword_trending'] = null;
+                        renderTable(rows);
+                        document.getElementById('row-count').innerText = json.total || rows.length || 0;
+                        status.innerText = `✅ Selesai! ${rows.length} baris keyword/tren disimpan & grafik diperbarui.`;
+                    } else if (currentTab === 'sosmed') {
+                        const pfDone = document.getElementById('sm-platform')?.value || 'instagram';
+                        window.__LAST_SOSMED_ROWS = rows;
+                        window.__LAST_SOSMED_PLATFORM = pfDone;
+                        DOMAIN_ROWS_CACHE[pfDone] = null;
+                        renderTable(rows);
+                        document.getElementById('row-count').innerText = json.total || rows.length || 0;
+                        status.innerText = `✅ Selesai! ${rows.length} postingan ${pfDone.toUpperCase()} disimpan & grafik diperbarui.`;
                     } else {
                         renderTable(rows);
                         document.getElementById('row-count').innerText = json.total || 0;
@@ -1392,7 +1640,13 @@ let currentTab = 'supabase';
                         dlBtn.href = "/api/v1/download?path=" + encodeURIComponent(json.csv);
                         dlBtn.classList.remove('hidden');
                     }
-                    await forceReloadAll();
+                    if (currentTab === 'keyword') {
+                        await Promise.all([refreshTelemetry(), applyKeywordTabFilters(true)]);
+                    } else if (currentTab === 'sosmed') {
+                        await Promise.all([refreshTelemetry(), applySosmedTabFilters(true)]);
+                    } else {
+                        await forceReloadAll();
+                    }
                 }
             } catch (err) {
                 status.innerText = "❌ Error: " + err.message;
