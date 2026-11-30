@@ -587,7 +587,7 @@ let currentTab = 'supabase';
                 }
             });
 
-            const viralDisplay = viral.filter(x => isIndonesianText(x.title));
+            const viralDisplay = isFiltered ? [...viral] : viral.filter(x => isIndonesianText(x.title));
             (function renderIndonesianViralChart(rawViralList) {
                 const isIdContent = (text) => {
                     const s = String(text || '').trim();
@@ -959,6 +959,36 @@ let currentTab = 'supabase';
                     .slice(0, 10);
             }
 
+            // 1b. Fallback Top Viral / Engagement dari srcRows jika masih kosong
+            if ((!Array.isArray(res.top_viral) || res.top_viral.length === 0) && Array.isArray(srcRows) && srcRows.length > 0) {
+                const seenV = new Set();
+                const builtV = [];
+                for (const r of srcRows) {
+                    if (!r || typeof r !== 'object') continue;
+                    const liLabel = [r.full_name || r.name, r.headline || r.company]
+                        .map(v => String(v ?? '').trim())
+                        .filter(v => v && !/^tidak tersedia$/i.test(v))
+                        .join(' — ');
+                    const rawT = String(
+                        r.judul || r.title || liLabel || r.caption || r.content || r.text || r.teks || r.keyword || ''
+                    ).replace(/\s+/g, ' ').trim();
+                    if (!rawT || /^tidak tersedia$/i.test(rawT) || /^null$/i.test(rawT)) continue;
+                    const k = rawT.toLowerCase().slice(0, 40);
+                    if (seenV.has(k)) continue;
+                    seenV.add(k);
+                    const eng =
+                        (Number(r.likes_count ?? r.likes) || 0) +
+                        (Number(r.comments_count ?? r.comments) || 0) * 2 +
+                        (Number(r.shares_count ?? r.shares) || 0) * 3 +
+                        (Number(r.views_count ?? r.views ?? r.play_count) || 0) +
+                        (Number(r.followers_count ?? r.followers ?? r.connections_count ?? r.connections) || 0) +
+                        (Number(r.confidence_score) || 0) ||
+                        Math.max(rawT.length, 25);
+                    builtV.push({ title: rawT.slice(0, 60), engagement: eng });
+                }
+                res.top_viral = builtV.sort((a, b) => b.engagement - a.engagement).slice(0, 5);
+            }
+
             // 2. Fallback Tren Waktu & Aktivitas Ingesti (support tanggal, waktu_scrape, _source_file, link)
             if (!Array.isArray(res.timeline) || res.timeline.length === 0) {
                 const tMap = {};
@@ -1052,9 +1082,9 @@ let currentTab = 'supabase';
                 Object.entries(KNOWN_FIGURES_MAP).forEach(([figName, cues]) => {
                     if (cues.some(c => lower.includes(c))) pplMap[figName] = (pplMap[figName] || 0) + 1;
                 });
-                const author = r.author || r.username || r.display_name;
+                const author = r.author || r.username || r.display_name || r.Nama || r.full_name;
                 if (author && String(author).length > 2 && String(author) !== 'Tidak tersedia') {
-                    const cleanAuth = String(author).substring(0, 22);
+                    const cleanAuth = String(author).substring(0, 24);
                     pplMap[cleanAuth] = (pplMap[cleanAuth] || 0) + 1;
                 }
 
@@ -1062,7 +1092,10 @@ let currentTab = 'supabase';
                     const s = String(v ?? '').replace(/\s+/g, ' ').trim();
                     return (!s || /^tidak tersedia$/i.test(s) || /^null$/i.test(s)) ? '' : s;
                 };
-                const titleCand = cleanCand(r.title) || cleanCand(r.caption) || cleanCand(r.content) || cleanCand(r.text) || cleanCand(r.keyword) || cleanCand(r.name) || cleanCand(r.summary);
+                const liProfileCand = [cleanCand(r.Nama || r.full_name), cleanCand(r.Pekerjaan_Saat_Ini || r.headline), cleanCand(r.Tempat_Kerja || r.company)]
+                    .filter(Boolean)
+                    .join(' — ');
+                const titleCand = cleanCand(r.title) || cleanCand(r.caption) || cleanCand(r.content) || cleanCand(r.text) || liProfileCand || cleanCand(r.keyword) || cleanCand(r.name) || cleanCand(r.summary);
                 const shortTitle = titleCand.substring(0, 50);
                 const engScore =
                     (parseInt(r.likes_count ?? r.likes) || 0) +
@@ -1094,7 +1127,7 @@ let currentTab = 'supabase';
                 const bodyForWords = cleanCand(r.title) || cleanCand(r.caption) || cleanCand(r.content) || cleanCand(r.text);
                 if (bodyForWords) {
                     const words = bodyForWords.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/);
-                    const stop = new Set(['yang','dan','di','ke','dari','ini','itu','untuk','dengan','pada','dalam','tidak','bisa','akan','ada','oleh','juga','karena','saat','lebih','atau','sudah','jadi','kata','tahun','indonesia','tersedia','http','https','com','www','instagram','post','reel','video','foto','gambar','lihat','selengkapnya']);
+                    const stop = new Set(['yang','dan','di','ke','dari','ini','itu','untuk','dengan','pada','dalam','tidak','bisa','akan','ada','oleh','juga','karena','saat','lebih','atau','sudah','jadi','kata','tahun','indonesia','tersedia','http','https','com','www','instagram','facebook','tiktok','twitter','post','reel','video','foto','gambar','lihat','selengkapnya','redirects','other','uses','since','from','this','that','with','have','been','were','they','their','about','into','after','before','also','more','most','some','such','than','then','them','these','those','when','where','which','while','whom','whose','will','would','could','should','may','might','must','can','cannot','article','page']);
                     words.forEach(w => { if (w.length >= 3 && !stop.has(w) && isNaN(w)) kwMap[w] = (kwMap[w] || 0) + 1; });
                 }
 
@@ -1316,10 +1349,34 @@ let currentTab = 'supabase';
                     }));
                     pool = platforms.flatMap(p => DOMAIN_ROWS_CACHE[p] || []);
                 } else {
-                    if (forceFetch || !DOMAIN_ROWS_CACHE[pf]) {
-                        const res = await fetch(`/api/v1/warehouse/records?category=${encodeURIComponent(pf)}&search_query=&limit=500`);
+                    if (forceFetch || qRaw || !DOMAIN_ROWS_CACHE[pf]) {
+                        const qParam = qRaw ? `&search_query=${encodeURIComponent(qRaw.replace(/^#+/, ''))}` : '&search_query=';
+                        const res = await fetch(`/api/v1/warehouse/records?category=${encodeURIComponent(pf)}${qParam}&limit=2000`);
                         const json = res.ok ? await res.json() : { data: [] };
-                        DOMAIN_ROWS_CACHE[pf] = json.data || [];
+                        let fetchedRows = json.data || [];
+
+                        // Khusus LinkedIn: gabungkan juga lead LinkedIn dari project_opportunities & fallback ke semua profil LinkedIn jika query spesifik 0
+                        if (pf === 'linkedin') {
+                            try {
+                                const allProjs = (typeof loadProjectHistory === 'function')
+                                    ? await loadProjectHistory(false)
+                                    : (window.__LAST_PROJECT_ROWS || []);
+                                const liLeads = (Array.isArray(allProjs) ? allProjs : []).filter(x =>
+                                    /linkedin/i.test(String(x.source_platform || x.project_sources || x.url || ''))
+                                );
+                                fetchedRows = [...fetchedRows, ...liLeads];
+                            } catch (_) {}
+
+                            if (fetchedRows.length === 0 && qRaw) {
+                                const allLiRes = await fetch('/api/v1/warehouse/records?category=linkedin&search_query=&limit=2000');
+                                const allLiJson = allLiRes.ok ? await allLiRes.json() : { data: [] };
+                                fetchedRows = allLiJson.data || [];
+                                window.__LINKEDIN_BROAD_FALLBACK = true;
+                            } else {
+                                window.__LINKEDIN_BROAD_FALLBACK = false;
+                            }
+                        }
+                        DOMAIN_ROWS_CACHE[pf] = fetchedRows;
                     }
                     const dbRows = DOMAIN_ROWS_CACHE[pf] || [];
                     const scrapedRows = (Array.isArray(window.__LAST_SOSMED_ROWS) && window.__LAST_SOSMED_PLATFORM === pf)
@@ -1337,8 +1394,18 @@ let currentTab = 'supabase';
             const qClean = qRaw.replace(/^#+/, '').toLowerCase();
 
             const filtered = pool.filter(r => {
-                const rowText = Object.values(r || {}).join(' ').toLowerCase();
-                if (qClean && !rowText.includes(qClean)) return false;
+                const urlStr = String(r.url || r.post_url || r.link || '').toLowerCase();
+                const searchableText = [
+                    r.title, r.judul, r.caption, r.content, r.text, r.teks, r.snippet,
+                    r.headline, r.bio, r.summary, r.company, r.industry, r.location,
+                    r.keyword, r.author, r.username, r.display_name, r.full_name,
+                    r.Nama, r.Pekerjaan_Saat_Ini, r.Tempat_Kerja, r.Pendidikan
+                ].map(v => String(v ?? '')).join(' ').toLowerCase();
+                if (/wikipedia\.org|wikimedia\.org/i.test(urlStr) || /redirects here|other uses, see/i.test(searchableText)) {
+                    return false;
+                }
+                const rowText = searchableText || Object.values(r || {}).join(' ').toLowerCase();
+                if (qClean && !(pf === 'linkedin' && window.__LINKEDIN_BROAD_FALLBACK) && !rowText.includes(qClean)) return false;
                 if (srcMode === 'db_platform' && eng && pf !== 'linkedin') {
                     const toolStr = String(r.tool || r.engine || r.source || '').toLowerCase();
                     if (toolStr && (toolStr.includes('apify') || toolStr.includes('diffbot')) && !toolStr.includes(eng)) {
@@ -2275,7 +2342,9 @@ window.addEventListener('DOMContentLoaded', () => {
     let __projectHistoryPromise = null;
     async function loadProjectHistory(force = false) {
         if (!force && window.__PROJECT_HISTORY_LOADED && Array.isArray(window.__LAST_PROJECT_ROWS) && window.__LAST_PROJECT_ROWS.length > 0) {
-            applyProjectFilters();
+            if (typeof currentTab === 'undefined' || currentTab === 'project') {
+                applyProjectFilters();
+            }
             return window.__LAST_PROJECT_ROWS;
         }
         if (__projectHistoryPromise && !force) return __projectHistoryPromise;
