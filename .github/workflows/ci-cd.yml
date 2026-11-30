@@ -33,6 +33,7 @@ jobs:
 
   deploy:
     name: Deploy
+    environment: dev
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: ci
     runs-on:
