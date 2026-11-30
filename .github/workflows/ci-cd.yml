@@ -12,6 +12,7 @@ permissions:
 env:
   COMPOSE_PROJECT_NAME: ddc
   IMAGE: ghcr.io/geek-product/data-warehouse:main-${{ github.sha }}
+  DOCKER_BUILD_SUMMARY: false
 
 jobs:
   ci:
