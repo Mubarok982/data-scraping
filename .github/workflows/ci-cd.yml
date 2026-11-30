@@ -134,7 +134,22 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          curl --fail --silent --show-error "http://${SSH_HOST}:7860/docs" >/dev/null
+          set -euo pipefail
+          ssh_opts=(-i "$RUNNER_TEMP/data-warehouse-key" \
+            -o StrictHostKeyChecking=no \
+            -o UserKnownHostsFile=/dev/null \
+            -o BatchMode=yes \
+            -o ConnectTimeout=10)
+
+          ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" '
+            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+              if curl --fail --silent --show-error http://127.0.0.1:7860/docs >/dev/null; then
+                exit 0
+              fi
+              sleep 3
+            done
+            docker compose -f /opt/data-warehouse/docker-compose.yml logs --tail=100 ddc-app
+            exit 1'
 
       - name: Cleanup sensitive files
         if: always()
