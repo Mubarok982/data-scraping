@@ -1350,7 +1350,8 @@ let currentTab = 'supabase';
                     pool = platforms.flatMap(p => DOMAIN_ROWS_CACHE[p] || []);
                 } else {
                     if (forceFetch || qRaw || !DOMAIN_ROWS_CACHE[pf]) {
-                        const qParam = qRaw ? `&search_query=${encodeURIComponent(qRaw.replace(/^#+/, ''))}` : '&search_query=';
+                        const isMultiWord = qRaw.trim().split(/\s+/).length > 1;
+                        const qParam = (qRaw && !isMultiWord) ? `&search_query=${encodeURIComponent(qRaw.replace(/^#+/, ''))}` : '&search_query=';
                         const res = await fetch(`/api/v1/warehouse/records?category=${encodeURIComponent(pf)}${qParam}&limit=2000`);
                         const json = res.ok ? await res.json() : { data: [] };
                         let fetchedRows = json.data || [];
@@ -1392,8 +1393,10 @@ let currentTab = 'supabase';
             const windowMsMap = { '1d': 86400000, '3d': 3 * 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 };
             const maxAgeMs = windowMsMap[timePreset] || 0;
             const qClean = qRaw.replace(/^#+/, '').toLowerCase();
+            const qTokens = qClean.split(/\s+/).filter(t => t.length >= 2);
 
-            const filtered = pool.filter(r => {
+            const scored = [];
+            for (const r of pool) {
                 const urlStr = String(r.url || r.post_url || r.link || '').toLowerCase();
                 const searchableText = [
                     r.title, r.judul, r.caption, r.content, r.text, r.teks, r.snippet,
@@ -1402,22 +1405,30 @@ let currentTab = 'supabase';
                     r.Nama, r.Pekerjaan_Saat_Ini, r.Tempat_Kerja, r.Pendidikan
                 ].map(v => String(v ?? '')).join(' ').toLowerCase();
                 if (/wikipedia\.org|wikimedia\.org/i.test(urlStr) || /redirects here|other uses, see/i.test(searchableText)) {
-                    return false;
+                    continue;
                 }
                 const rowText = searchableText || Object.values(r || {}).join(' ').toLowerCase();
-                if (qClean && !(pf === 'linkedin' && window.__LINKEDIN_BROAD_FALLBACK) && !rowText.includes(qClean)) return false;
+                let matchScore = 1;
+                if (qTokens.length > 0 && !(pf === 'linkedin' && window.__LINKEDIN_BROAD_FALLBACK)) {
+                    const exactHit = rowText.includes(qClean) ? 10 : 0;
+                    const tokenHits = qTokens.reduce((acc, tok) => acc + (rowText.includes(tok) ? 1 : 0), 0);
+                    if (exactHit === 0 && tokenHits === 0) continue;
+                    matchScore = exactHit + tokenHits;
+                }
                 if (srcMode === 'db_platform' && eng && pf !== 'linkedin') {
                     const toolStr = String(r.tool || r.engine || r.source || '').toLowerCase();
                     if (toolStr && (toolStr.includes('apify') || toolStr.includes('diffbot')) && !toolStr.includes(eng)) {
-                        return false;
+                        continue;
                     }
                 }
                 if (maxAgeMs > 0) {
                     const d = extractRowDate(r);
-                    if (!d || (now - d.getTime()) > maxAgeMs) return false;
+                    if (!d || (now - d.getTime()) > maxAgeMs) continue;
                 }
-                return true;
-            });
+                scored.push({ row: r, score: matchScore });
+            }
+            scored.sort((a, b) => b.score - a.score);
+            const filtered = scored.map(x => x.row);
 
             const displayed = filtered.slice(0, lim);
             renderTable(displayed);
@@ -1431,8 +1442,11 @@ let currentTab = 'supabase';
             ].filter(Boolean);
 
             if (filtered.length === 0) {
-                if (status) status.innerText = `⚠ 0 baris cocok di Social Media untuk "${qRaw || pf}" — klik [GRAFIK GLOBAL] atau jalankan <GO>.`;
-                if (BASE_ANALYTICS) renderChartsFromObject(BASE_ANALYTICS, false);
+                if (status) status.innerText = `⚠ 0 baris cocok di ${pf.toUpperCase()} untuk "${qRaw || pf}" — klik [GRAFIK GLOBAL] atau jalankan <GO>.`;
+                renderChartsFromObject({
+                    locations: [], top_people: [], top_viral: [], top_hashtags: [], top_keywords: [], timeline: [],
+                    sentiment_summary: { positive: 0, neutral: 0, negative: 0 }
+                }, true, `[${labels.join(' • ')}] (0 baris)`);
                 return;
             }
 
