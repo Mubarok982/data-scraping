@@ -113,9 +113,10 @@ def _run_cron_job_search_200(batch_tag: str = "", target_rows: int = 200) -> dic
     from backend.db import auto_ingest_to_supabase
     from backend.project_matcher import (
         evaluate_geekgarden_confidence,
+        scrape_spse_inaproc,
+        scrape_eproc_pln,
         scrape_projects_coid,
-        scrape_linkedin_project_leads,
-        scrape_web_freelance_leads,
+        scrape_b2b_tender_rss,
         sync_geekgarden_web_keywords,
     )
 
@@ -124,52 +125,12 @@ def _run_cron_job_search_200(batch_tag: str = "", target_rows: int = 200) -> dic
 
     sync_geekgarden_web_keywords()
 
-    def _fetch_freelancer_fast(kw: str, limit: int = 50):
-        out = []
-        try:
-            r = requests.get(
-                "https://www.freelancer.com/api/projects/0.1/projects/active/",
-                params={"query": kw, "limit": limit, "compact": "false", "job_details": "true"},
-                headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"},
-                timeout=8,
-            )
-            if r.status_code != 200:
-                return out
-            for p in (r.json().get("result", {}).get("projects") or [])[:limit]:
-                title = p.get("title") or "Untitled Project"
-                desc = p.get("preview_description") or ""
-                jobs = ", ".join(j.get("name", "") for j in (p.get("jobs") or []) if isinstance(j, dict))
-                curr = (p.get("currency") or {}).get("code", "USD")
-                bmin = (p.get("budget") or {}).get("minimum", 0)
-                bmax = (p.get("budget") or {}).get("maximum", 0)
-                budget = f"{curr} {bmin}-{bmax}" if (bmin or bmax) else "Negosiasi"
-                seo_url = p.get("seo_url", "")
-                link = f"https://www.freelancer.com/projects/{seo_url}" if seo_url else "https://www.freelancer.com"
-                fit = evaluate_geekgarden_confidence(title, desc, f"{jobs} project freelance")
-                out.append({
-                    "platform": "job_search",
-                    "source_platform": "Freelancer.com",
-                    "title": title,
-                    "budget": budget,
-                    "skills": jobs or kw,
-                    **fit,
-                    "content": desc[:350],
-                    "published_at": datetime.now(WIB).strftime("%Y-%m-%d %H:%M:%S"),
-                    "url": link,
-                })
-        except Exception:
-            pass
-        return out
-
     tasks = [
-        lambda: _fetch_freelancer_fast("web developer", 50),
-        lambda: _fetch_freelancer_fast("mobile app flutter", 50),
-        lambda: _fetch_freelancer_fast("python api backend", 50),
-        lambda: _fetch_freelancer_fast("ui ux design figma", 40),
-        lambda: _fetch_freelancer_fast("erp dashboard laravel", 40),
-        lambda: scrape_projects_coid("website aplikasi", 25),
-        lambda: scrape_linkedin_project_leads("software house web mobile", True, 20),
-        lambda: scrape_web_freelance_leads("pembuatan aplikasi website", 20),
+        lambda: scrape_spse_inaproc("sistem informasi aplikasi", 25),
+        lambda: scrape_spse_inaproc("website software erp", 25),
+        lambda: scrape_eproc_pln("sistem informasi aplikasi", 15),
+        lambda: scrape_projects_coid("aplikasi website", 15),
+        lambda: scrape_b2b_tender_rss("pengadaan sistem informasi aplikasi", 15),
     ]
 
     collected = []
