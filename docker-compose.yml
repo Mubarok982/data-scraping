@@ -1,6 +1,6 @@
 services:
   ddc-app:
-    image: ghcr.io/geek-product/data-warehouse:latest
+    image: ghcr.io/geek-product/data-warehouse:${IMAGE_TAG}
     container_name: ddc-dashboard
     restart: unless-stopped
     ports:

@@ -24,12 +24,6 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate Python
         run: python3 -m compileall -q app.py backend
-      - name: Build image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: false
-          tags: ${{ env.IMAGE }}
 
   deploy:
     name: Deploy
@@ -55,9 +49,7 @@ jobs:
         with:
           context: .
           push: true
-          tags: |
-            ${{ env.IMAGE }}
-            ghcr.io/geek-product/data-warehouse:latest
+          tags: ${{ env.IMAGE }}
 
       - name: Fetch environment from Infisical
         shell: bash
@@ -83,73 +75,16 @@ jobs:
           chmod 600 .env
           test -s .env
 
-      - name: Prepare SSH
-        shell: bash
+      - name: Deploy via SSH
         env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          umask 077
-          printf '%s\n' "${SSH_PRIVATE_KEY//$'\r'/}" > "$RUNNER_TEMP/data-warehouse-key"
-          chmod 600 "$RUNNER_TEMP/data-warehouse-key"
-          ssh-keygen -y -f "$RUNNER_TEMP/data-warehouse-key" >/dev/null
-
-      - name: Test SSH connection
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-        run: |
-          set -euo pipefail
-          ssh -i "$RUNNER_TEMP/data-warehouse-key" \
-            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-            -o BatchMode=yes -o ConnectTimeout=10 \
-            "$SSH_USER@$SSH_HOST" 'mkdir -p /opt/data-warehouse /srv/data-warehouse/data'
-
-      - name: Transfer deployment files
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-        run: |
-          set -euo pipefail
-          ssh_opts=(-i "$RUNNER_TEMP/data-warehouse-key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes)
-          ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" 'cat > /opt/data-warehouse/docker-compose.yml' < docker-compose.yml
-          cat .env | ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" 'cat > /opt/data-warehouse/.env && chmod 600 /opt/data-warehouse/.env'
-
-      - name: Deploy remotely
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
           GHCR_USERNAME: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          ssh_opts=(-i "$RUNNER_TEMP/data-warehouse-key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes)
-          printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" \
-            "docker login ghcr.io -u '$GHCR_USERNAME' --password-stdin"
-          ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" \
-            'cd /opt/data-warehouse && docker compose pull && docker compose up -d --remove-orphans && docker compose ps'
-
-      - name: Health check
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-        run: |
-          set -euo pipefail
-          ssh_opts=(-i "$RUNNER_TEMP/data-warehouse-key" \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o BatchMode=yes \
-            -o ConnectTimeout=10)
-
-          ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" '
-            for attempt in 1 2 3 4 5 6 7 8 9 10; do
-              if curl --fail --silent --show-error http://127.0.0.1:7860/docs >/dev/null; then
-                exit 0
-              fi
-              sleep 3
-            done
-            docker compose -f /opt/data-warehouse/docker-compose.yml logs --tail=100 ddc-app
-            exit 1'
+          IMAGE_TAG: main-${{ github.sha }}
+          ENV_FILE: .env
+        run: ./scripts/deploy.sh
 
       - name: Cleanup sensitive files
         if: always()
