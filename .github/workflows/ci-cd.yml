@@ -17,6 +17,7 @@ env:
 jobs:
   ci:
     name: CI
+    environment: dev
     runs-on:
       group: server local
       labels: [self-hosted, linux, x64]
@@ -25,6 +26,44 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate Python
         run: python3 -m compileall -q app.py backend
+
+      - name: Export SonarQube secrets from Infisical
+        shell: bash
+        env:
+          INFISICAL_TOKEN: ${{ secrets.INFISICAL_TOKEN }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_URL: ${{ secrets.INFISICAL_URL }}
+          INFISICAL_ENV: ${{ secrets.INFISICAL_ENV }}
+          INFISICAL_PATH: ${{ secrets.INFISICAL_PATH }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export INFISICAL_DISABLE_UPDATE_CHECK=true
+          export INFISICAL_DOMAIN="${INFISICAL_URL%/}"
+          command -v infisical >/dev/null
+          infisical export \
+            --domain="$INFISICAL_DOMAIN" \
+            --projectId="$INFISICAL_PROJECT_ID" \
+            --env="$INFISICAL_ENV" \
+            --path="$INFISICAL_PATH" \
+            --format=dotenv \
+            --output-file="$RUNNER_TEMP/sonar.env"
+          set -a
+          . "$RUNNER_TEMP/sonar.env"
+          set +a
+          test -n "${SONAR_TOKEN:-}"
+          test -n "${SONAR_HOST_URL:-}"
+          {
+            printf 'SONAR_TOKEN=%s\n' "$SONAR_TOKEN"
+            printf 'SONAR_HOST_URL=%s\n' "$SONAR_HOST_URL"
+          } >> "$GITHUB_ENV"
+
+      - name: SonarQube scan
+        uses: SonarSource/sonarqube-scan-action@v6
+
+      - name: Cleanup SonarQube secrets
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sonar.env"
 
   deploy:
     name: Deploy
