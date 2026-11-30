@@ -1,3 +1,6 @@
+import primp
+import json
+from pathlib import Path
 import re
 import time
 import urllib.parse
@@ -456,25 +459,76 @@ def _fetch_one_spse_portal(inst: str, mode: str, search_terms: list[str], keywor
     return rows
 
 
-def scrape_spse_inaproc(keyword: str, max_results: int = 18) -> list[dict]:
-    """Ambil paket tender & non-tender IT aktif langsung dari portal resmi SPSE INAPROC."""
-    portals = (
-        "lkpp", "jakarta", "jogjaprov", "jatengprov", "jabarprov",
-        "jatimprov", "kemenkeu", "kemenkes", "bantenprov", "baliprov",
-    )
-    terms = _extract_short_terms(keyword)
-    per_portal = max(4, (max_results // 2) + 1)
-    collected = []
+_PRIORITY_SPSE_SLUGS = [
+    "lkpp", "kemenkeu", "komdigi", "kemkes", "pu", "kemenhub", "kemenag",
+    "kemendagri", "kemenperin", "kemendag", "pertanian", "esdm", "atrbpn",
+    "brin", "bps", "bpkp", "bssn", "bmkg", "bappenas", "polri", "kejaksaan",
+    "mahkamahagung", "dpr", "bkn", "kpu", "kemensos", "kkp", "kemnaker",
+    "jakarta", "jatengprov", "jogjaprov", "jabarprov", "jatimprov", "bantenprov",
+    "baliprov", "sumutprov", "sulselprov", "kaltimprov", "riau", "lampungprov",
+    "semarangkota", "jogjakota", "surakarta", "magelangkota", "magelangkab",
+    "surabaya", "bandung", "makassar", "bekasikota", "tangerangkota", "depok",
+    "malangkota", "denpasarkota", "ui", "undip",
+    "basarnas", "big", "bnn", "bnpp", "kemenkopukm", "kemenpora", "kemhan",
+]
 
-    jobs = [(inst, mode) for inst in portals for mode in ("lelang", "nontender")]
-    with ThreadPoolExecutor(max_workers=6) as ex:
-        futs = [ex.submit(_fetch_one_spse_portal, inst, mode, terms, keyword, per_portal) for inst, mode in jobs]
+
+def _load_active_spse_slugs() -> list[str]:
+    """Muat daftar portal SPSE INAPROC aktif dari backend/lpse_portals.json (prioritas di depan)."""
+    cfg = Path(__file__).with_name("lpse_portals.json")
+    loaded = []
+    if cfg.exists():
+        try:
+            loaded = json.loads(cfg.read_text(encoding="utf-8")).get("spse_slugs") or []
+        except Exception:
+            loaded = []
+    if not loaded:
+        return list(_PRIORITY_SPSE_SLUGS)
+    loaded_set = set(loaded)
+    ordered = [s for s in _PRIORITY_SPSE_SLUGS if s in loaded_set]
+    ordered.extend(sorted(loaded_set - set(ordered)))
+    return ordered
+
+
+def scrape_spse_inaproc(keyword: str, max_results: int = 50) -> list[dict]:
+    """Ambil paket Tender & Non-Tender IT aktif dari 61 portal resmi SPSE INAPROC."""
+    kw_clean = re.sub(r"\s+", " ", (keyword or "").strip())
+    if kw_clean and len(kw_clean.split()) <= 3:
+        search_terms = [kw_clean]
+    else:
+        search_terms = _extract_short_terms(kw_clean) or ["aplikasi", "sistem informasi"]
+
+    slugs = _load_active_spse_slugs()
+    # Untuk permintaan besar (>30), sapu semua 61 portal (Tender + Non-Tender); permintaan kecil cukup 25 portal prioritas
+    target_slugs = slugs if max_results > 30 else slugs[:25]
+    max_per_portal = max(4, min(15, max_results // 4))
+
+    jobs = [(slug, mode) for slug in target_slugs for mode in ("lelang", "pl")]
+    rows = []
+    seen = set()
+
+    with ThreadPoolExecutor(max_workers=16) as ex:
+        futs = [
+            ex.submit(_fetch_one_spse_portal, slug, mode, search_terms, kw_clean or "aplikasi", max_per_portal)
+            for slug, mode in jobs
+        ]
         for fut in as_completed(futs):
             try:
-                collected.extend(fut.result() or [])
+                batch = fut.result() or []
             except Exception:
-                pass
-    return collected[:max_results]
+                continue
+            for item in batch:
+                key = (item.get("url") or item.get("title") or "").strip().lower()
+                if key and key not in seen:
+                    seen.add(key)
+                    rows.append(item)
+            if len(rows) >= max_results * 2:
+                for pending in futs:
+                    pending.cancel()
+                break
+
+    rows.sort(key=lambda r: (r.get("confidence_score") or 0), reverse=True)
+    return rows[:max_results]
 
 
 def scrape_eproc_pln(keyword: str, max_results: int = 8) -> list[dict]:
@@ -617,6 +671,251 @@ def scrape_b2b_tender_rss(keyword: str, max_results: int = 10) -> list[dict]:
     return rows[:max_results]
 
 
+
+_NON_SW_PROCUREMENT_RE = re.compile(
+    r"\b(konsultan\s+individu|tenaga\s+ahli|tenaga\s+sub\s+profesional|tenaga\s+pendukung|"
+    r"tenaga\s+teknis|perorangan|workshop|pelatihan|bimtek|bimbingan\s+teknis|seminar|webinar|"
+    r"awareness|sosialisasi|event\s+organizer|navigasi\s+bawah\s+air|catering|cleaning\s+service|"
+    r"alat\s+tulis|konstruksi|pembangunan\s+gedung|renovasi|perangkat\s+keras|"
+    r"pengadaan\s+(?:laptop|komputer|pc|server|storage|switch|router|printer|cctv|ups))\b",
+    re.I,
+)
+
+_IT_BUMN_SIGNAL_RE = re.compile(
+    r"\b(aplikasi|sistem\s+informasi|software|perangkat\s+lunak|website|portal|"
+    r"erp|crm|cloud|server|data\s+center|keamanan\s+informasi|siber|cyber|"
+    r"digitalisasi|perangkat\s+it|teknologi\s+informasi|jaringan|dashboard|"
+    r"integrasi|spbe|ai|analytics|mobile|web|it\b|ti\b)",
+    re.I,
+)
+
+
+def scrape_eproc_pos(keyword: str, max_results: int = 12) -> list[dict]:
+    """Ambil pengumuman pengadaan/lelang aktif bidang IT dari E-Proc PT Pos Indonesia."""
+    url = "https://eproc.posindonesia.co.id/pengumuman-lelang"
+    rows = []
+    seen = set()
+    kw_terms = [t for t in re.findall(r"[a-z0-9]{3,}", (keyword or "").lower()) if t not in {"dan", "untuk", "yang", "dari"}]
+    try:
+        client = primp.Client(impersonate="random", timeout=12, follow_redirects=True)
+        resp = client.get(url)
+        if resp.status_code != 200 or not resp.text:
+            return rows
+        trs = re.findall(r"<tr[^>]*>(.*?)</tr>", resp.text, re.S | re.I)
+        for tr in trs[1:]:
+            tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S | re.I)
+            if len(tds) < 4:
+                continue
+            link_m = re.search(r'href=["\x27]([^"\x27]+)["\x27]', tds[1], re.I)
+            detail_url = link_m.group(1).strip() if link_m else url
+            if detail_url.startswith("/"):
+                detail_url = f"https://eproc.posindonesia.co.id{detail_url}"
+
+            a_m = re.search(r"<a[^>]*>(.*?)</a>", tds[1], re.S | re.I)
+            title = _clean_b2b_text(a_m.group(1) if a_m else tds[1])
+            jadwal = _clean_b2b_text(re.sub(r"<a[^>]*>.*?</a>", "", tds[1], flags=re.S | re.I))
+            metode = _clean_b2b_text(tds[2])
+            anggaran_raw = _clean_b2b_text(tds[3])
+            budget = f"Rp {anggaran_raw}" if anggaran_raw and re.search(r"\d", anggaran_raw) else "Lihat Pengumuman E-Proc Pos"
+
+            if not title or len(title) < 8:
+                continue
+            if _NON_SW_PROCUREMENT_RE.search(title):
+                continue
+            # Wajib relevan IT/digital atau cocok keyword spesifik
+            low_title = title.lower()
+            if not _IT_BUMN_SIGNAL_RE.search(title) and not any(t in low_title for t in kw_terms):
+                continue
+
+            desc = f"Instansi: PT Pos Indonesia (Persero) | Metode: {metode} | {jadwal} | Anggaran: {budget} | Pengumuman Lelang E-Proc BUMN"
+            fit = _score_b2b_fit(title, desc, is_official_tender=True)
+            if fit.get("confidence_score", 0) < 60:
+                continue
+
+            key = (detail_url or title).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+
+            rows.append({
+                "platform": "b2b_indonesia",
+                "source_platform": "E-Proc Pos Indonesia (BUMN)",
+                "title": title,
+                "company": "PT Pos Indonesia (Persero)",
+                "budget": budget,
+                "skills": keyword,
+                "region_indonesia": True,
+                **fit,
+                "content": desc[:420],
+                "published_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "url": detail_url,
+            })
+            if len(rows) >= max_results:
+                break
+    except Exception:
+        pass
+    return rows
+
+
+
+_SAAS_LICENSE_NOISE_RE = re.compile(
+    r"\b(langganan\s+(?:aplikasi|software|zoom|canva|capcut|adobe|internet|bandwidth|cloud|domain|hosting)|"
+    r"sewa\s+(?:zoom|aplikasi\s+video|kendaraan|gedung|mesin|laptop|komputer)|"
+    r"perpanjangan\s+(?:lisensi|domain|ssl|hosting|antivirus)|"
+    r"pembelian\s+lisensi|lisensi\s+(?:microsoft|office|windows|adobe|antivirus|kaspersky|vmware|autodesk)|"
+    r"zoom\s+meeting|video\s+zoom|capcut|canva|chatgpt|google\s+workspace|microsoft\s*365|office\s*365|"
+    r"antivirus|kaspersky|fortinet|mikrotik|cisco|printer|toner|catridge|atk|alat\s+jaringan|layanan\s+(?:second\w*\s+)?internet|perpanjangan\s+(?:whatsapp|pengaman\s+it|managed\s+security))\b",
+    re.I,
+)
+
+_SIRUP_COLUMNS = [
+    "", "paket", "pagu", "jenisPengadaan", "isPDN", "isUMK",
+    "metode", "pemilihan", "kldi", "satuanKerja", "lokasi", "id",
+]
+
+
+def _format_rupiah_short(pagu) -> str:
+    try:
+        val = float(pagu)
+    except Exception:
+        return "Lihat Pagu di SIRUP"
+    if val >= 1_000_000_000:
+        return f"Rp {val / 1_000_000_000:,.2f} M".replace(",", "_").replace(".", ",").replace("_", ".")
+    if val >= 1_000_000:
+        return f"Rp {val / 1_000_000:,.1f} Jt".replace(",", "_").replace(".", ",").replace("_", ".")
+    return f"Rp {int(val):,}".replace(",", ".")
+
+
+def scrape_sirup_inaproc(keyword: str, max_results: int = 40, min_pagu: int = 50_000_000) -> list[dict]:
+    """Tarik paket RUP (Rencana Umum Pengadaan) IT nasional dari SIRUP INAPROC (TA 2027 & 2026), urut pagu terbesar."""
+    kw_clean = re.sub(r"\s+", " ", (keyword or "").strip())
+    if kw_clean and len(kw_clean.split()) <= 3:
+        search_term = kw_clean
+    else:
+        terms = _extract_short_terms(kw_clean)
+        search_term = terms[0] if terms else "aplikasi"
+
+    rows = []
+    seen = set()
+    client = primp.Client(impersonate="random", timeout=15, follow_redirects=True)
+    headers = {
+        "X-Requested-With": "XMLHttpRequest",
+        "Accept": "application/json, text/javascript, */*; q=0.01",
+        "Referer": "https://sirup.inaproc.id/sirup/caripaketctr/index",
+    }
+
+    try:
+        client.get("https://sirup.inaproc.id/sirup/caripaketctr/index")
+    except Exception:
+        return rows
+
+    for tahun in ("2027", "2026"):
+        if len(rows) >= max_results:
+            break
+        for start_offset in (0, 100):
+            if len(rows) >= max_results:
+                break
+            params = {
+                "tahunAnggaran": tahun,
+                "jenisPengadaan": "",
+                "metodePengadaan": "",
+                "minPagu": str(min_pagu) if min_pagu else "",
+                "maxPagu": "",
+                "bulan": "",
+                "lokasi": "",
+                "kldi": "",
+                "pdn": "",
+                "ukm": "",
+                "draw": "1",
+                "start": str(start_offset),
+                "length": "100",
+                "search[value]": search_term,
+                "search[regex]": "false",
+                "order[0][column]": "2",
+                "order[0][dir]": "desc",
+            }
+            for idx_c, col_name in enumerate(_SIRUP_COLUMNS):
+                params[f"columns[{idx_c}][data]"] = col_name
+                params[f"columns[{idx_c}][name]"] = ""
+                params[f"columns[{idx_c}][searchable]"] = "false" if idx_c == 0 else "true"
+                params[f"columns[{idx_c}][orderable]"] = "false" if idx_c == 0 else "true"
+                params[f"columns[{idx_c}][search][value]"] = ""
+                params[f"columns[{idx_c}][search][regex]"] = "false"
+
+            try:
+                res = client.get("https://sirup.inaproc.id/sirup/caripaketctr/search", params=params, headers=headers)
+                if res.status_code != 200 or not res.text:
+                    break
+                items = (res.json() or {}).get("data") or []
+            except Exception:
+                break
+
+            if not items:
+                break
+
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                paket_id = it.get("id")
+                title = _clean_b2b_text(it.get("paket") or "")
+                if not title or len(title) < 8:
+                    continue
+                if _NON_SW_PROCUREMENT_RE.search(title) or _SAAS_LICENSE_NOISE_RE.search(title):
+                    continue
+
+                pagu_val = it.get("pagu") or 0
+                try:
+                    if min_pagu and float(pagu_val) < min_pagu:
+                        continue
+                except Exception:
+                    pass
+
+                kldi = _clean_b2b_text(it.get("kldi") or "Instansi Pemerintah RI")
+                satker = _clean_b2b_text(it.get("satuanKerja") or "")
+                lokasi = _clean_b2b_text(it.get("lokasi") or "Indonesia")
+                metode = _clean_b2b_text(it.get("metode") or "")
+                jenis = _clean_b2b_text(it.get("jenisPengadaan") or "")
+                pemilihan = _clean_b2b_text(it.get("pemilihan") or f"TA {tahun}")
+                budget = _format_rupiah_short(pagu_val)
+                detail_url = (
+                    f"https://sirup.inaproc.id/sirup/rup/detailPaketPenyedia2020?idPaket={paket_id}"
+                    if paket_id else "https://sirup.inaproc.id/sirup/caripaketctr/index"
+                )
+
+                desc = (
+                    f"Instansi: {kldi}"
+                    + (f" ({satker})" if satker else "")
+                    + f" | Pagu: {budget} | Metode: {metode} | Jenis: {jenis} | Jadwal Pemilihan: {pemilihan} | Lokasi: {lokasi} | RUP SIRUP INAPROC TA {tahun}"
+                )
+                fit = _score_b2b_fit(title, desc, is_official_tender=True)
+                if fit.get("confidence_score", 0) < 60:
+                    continue
+
+                key = str(paket_id) if paket_id else title.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+
+                rows.append({
+                    "platform": "b2b_indonesia",
+                    "source_platform": f"SIRUP INAPROC (RUP TA {tahun})",
+                    "title": title,
+                    "company": kldi,
+                    "budget": budget,
+                    "skills": keyword,
+                    "region_indonesia": True,
+                    **fit,
+                    "content": desc[:450],
+                    "published_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "url": detail_url,
+                })
+                if len(rows) >= max_results:
+                    break
+
+    rows.sort(key=lambda r: (r.get("confidence_score") or 0), reverse=True)
+    return rows[:max_results]
+
+
 def run_project_hunter(
     keyword: str,
     sources: str = "all",
@@ -624,21 +923,23 @@ def run_project_hunter(
     max_results: int = 15,
     harvest_fn=None,
 ) -> list[dict]:
-    """Orkestrator sumber project khusus klien B2B Indonesia + scoring confidence Geekgarden."""
+    """Orkestrator pengadaan resmi Indonesia (SPSE INAPROC 61 portal + SIRUP Nasional + E-Proc BUMN + Projects.co.id)."""
     sync_geekgarden_web_keywords()
-    per_source = max(6, max_results if sources != "all" else (max_results // 2) + 4)
+    src = (sources or "all").strip().lower()
 
     tasks = []
-    if sources in ("all", "lpse", "spse", "tender"):
+    if src in ("all", "lpse", "spse", "tender"):
         tasks.append(lambda: scrape_spse_inaproc(keyword, max_results))
-    if sources in ("all", "bumn", "pln", "corporate", "rfp"):
-        tasks.append(lambda: scrape_eproc_pln(keyword, max(5, per_source // 2)))
-        tasks.append(lambda: scrape_b2b_tender_rss(keyword, max_results))
-    if sources in ("all", "projects_coid"):
-        tasks.append(lambda: scrape_projects_coid(keyword, max(5, max_results // 3)))
+    if src in ("all", "sirup", "rup"):
+        tasks.append(lambda: scrape_sirup_inaproc(keyword, max_results))
+    if src in ("all", "bumn", "pln", "pos", "corporate", "rfp"):
+        tasks.append(lambda: scrape_eproc_pln(keyword, max(8, max_results // 2)))
+        tasks.append(lambda: scrape_eproc_pos(keyword, max(8, max_results // 2)))
+    if src in ("all", "projects_coid"):
+        tasks.append(lambda: scrape_projects_coid(keyword, max(6, max_results // 3)))
 
     collected = []
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         futs = [ex.submit(fn) for fn in tasks]
         for fut in as_completed(futs):
             try:
@@ -646,12 +947,22 @@ def run_project_hunter(
             except Exception:
                 pass
 
+    # Fallback RSS berita hanya dipakai jika portal resmi 0 (misal kena geo-block IP cloud HF)
+    if not collected and src in ("all", "bumn", "corporate", "rfp"):
+        try:
+            collected.extend(scrape_b2b_tender_rss(keyword, max_results) or [])
+        except Exception:
+            pass
+
     dedup = []
     seen = set()
     for r in collected:
-        if r.get("confidence_score", 0) < 55 or r.get("confidence_status") == "Tidak Bisa":
+        title = r.get("title") or ""
+        if _NON_SW_PROCUREMENT_RE.search(title) or _SAAS_LICENSE_NOISE_RE.search(title):
             continue
-        key = (r.get("url") or r.get("title") or "").strip().lower()
+        if r.get("confidence_score", 0) < 60 or r.get("confidence_status") == "Tidak Bisa":
+            continue
+        key = (r.get("url") or title).strip().lower()
         if not key or key in seen:
             continue
         seen.add(key)

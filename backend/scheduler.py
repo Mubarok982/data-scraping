@@ -114,7 +114,9 @@ def _run_cron_job_search_200(batch_tag: str = "", target_rows: int = 200) -> dic
     from backend.project_matcher import (
         evaluate_geekgarden_confidence,
         scrape_spse_inaproc,
+        scrape_sirup_inaproc,
         scrape_eproc_pln,
+        scrape_eproc_pos,
         scrape_projects_coid,
         scrape_b2b_tender_rss,
         sync_geekgarden_web_keywords,
@@ -126,9 +128,14 @@ def _run_cron_job_search_200(batch_tag: str = "", target_rows: int = 200) -> dic
     sync_geekgarden_web_keywords()
 
     tasks = [
-        lambda: scrape_spse_inaproc("sistem informasi aplikasi", 25),
+        lambda: scrape_spse_inaproc("sistem informasi aplikasi", 30),
+        lambda: scrape_sirup_inaproc("pengembangan aplikasi", 35),
+        lambda: scrape_sirup_inaproc("sistem informasi", 35),
         lambda: scrape_spse_inaproc("website software erp", 25),
+        lambda: scrape_spse_inaproc("perangkat lunak", 30),
+        lambda: scrape_spse_inaproc("pemeliharaan aplikasi", 30),
         lambda: scrape_eproc_pln("sistem informasi aplikasi", 15),
+        lambda: scrape_eproc_pos("aplikasi IT sistem", 15),
         lambda: scrape_projects_coid("aplikasi website", 15),
         lambda: scrape_b2b_tender_rss("pengadaan sistem informasi aplikasi", 15),
     ]
