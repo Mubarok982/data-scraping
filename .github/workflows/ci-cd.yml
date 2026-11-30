@@ -1,0 +1,140 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  COMPOSE_PROJECT_NAME: ddc
+  IMAGE: ghcr.io/geek-product/data-warehouse:main-${{ github.sha }}
+
+jobs:
+  ci:
+    name: CI
+    runs-on:
+      group: server local
+      labels: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate Python
+        run: python3 -m compileall -q app.py backend
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: ${{ env.IMAGE }}
+
+  deploy:
+    name: Deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: ci
+    runs-on:
+      group: server local
+      labels: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}
+            ghcr.io/geek-product/data-warehouse:latest
+
+      - name: Fetch environment from Infisical
+        shell: bash
+        env:
+          INFISICAL_TOKEN: ${{ secrets.INFISICAL_TOKEN }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_URL: ${{ secrets.INFISICAL_URL }}
+          INFISICAL_ENV: ${{ secrets.INFISICAL_ENV }}
+          INFISICAL_PATH: ${{ secrets.INFISICAL_PATH }}
+        run: |
+          set -euo pipefail
+          umask 077
+          command -v infisical >/dev/null
+          export INFISICAL_DISABLE_UPDATE_CHECK=true
+          export INFISICAL_DOMAIN="${INFISICAL_URL%/}"
+          infisical export \
+            --domain="$INFISICAL_DOMAIN" \
+            --projectId="$INFISICAL_PROJECT_ID" \
+            --env="$INFISICAL_ENV" \
+            --path="$INFISICAL_PATH" \
+            --format=dotenv \
+            --output-file=.env
+          chmod 600 .env
+          test -s .env
+
+      - name: Prepare SSH
+        shell: bash
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "${SSH_PRIVATE_KEY//$'\r'/}" > "$RUNNER_TEMP/data-warehouse-key"
+          chmod 600 "$RUNNER_TEMP/data-warehouse-key"
+          ssh-keygen -y -f "$RUNNER_TEMP/data-warehouse-key" >/dev/null
+
+      - name: Test SSH connection
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i "$RUNNER_TEMP/data-warehouse-key" \
+            -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -o BatchMode=yes -o ConnectTimeout=10 \
+            "$SSH_USER@$SSH_HOST" 'mkdir -p /opt/data-warehouse /srv/data-warehouse/data'
+
+      - name: Transfer deployment files
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          ssh_opts=(-i "$RUNNER_TEMP/data-warehouse-key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes)
+          ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" 'cat > /opt/data-warehouse/docker-compose.yml' < docker-compose.yml
+          cat .env | ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" 'cat > /opt/data-warehouse/.env && chmod 600 /opt/data-warehouse/.env'
+
+      - name: Deploy remotely
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ssh_opts=(-i "$RUNNER_TEMP/data-warehouse-key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes)
+          printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" \
+            "docker login ghcr.io -u '$GHCR_USERNAME' --password-stdin"
+          ssh "${ssh_opts[@]}" "$SSH_USER@$SSH_HOST" \
+            'cd /opt/data-warehouse && docker compose pull && docker compose up -d --remove-orphans && docker compose ps'
+
+      - name: Health check
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          curl --fail --silent --show-error "http://${SSH_HOST}:7860/docs" >/dev/null
+
+      - name: Cleanup sensitive files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/data-warehouse-key" .env
