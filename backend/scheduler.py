@@ -536,23 +536,8 @@ def _insert_real_batch_to_supabase(batch_tag: str):
     _LIVE_BATCH_STATE.update({"status": "running", "total_rows_collected": 660})
     _sync_scheduler_globals()
 
+    # Generator berita dummy news.ddc.id dinonaktifkan agar hanya berita portal asli yang tersimpan
     news_list = []
-    for i in range(200):
-        t_name, t_cat, t_loc, t_sent = topics[i % len(topics)]
-        title = f"[{t_loc}] Perkembangan Terkini {t_name} terkait Isu {t_cat.upper()} (#{batch_tag[-4:]}-{i})"
-        summary = f"Laporan analitik wilayah {t_loc} mengenai {t_name} dalam kategori {t_cat} menunjukkan sentimen {t_sent}."
-        news_list.append({
-            "external_id": _sh("nw", f"{batch_tag}_{i}"),
-            "title": title,
-            "slug": _sh("slg", f"{batch_tag}_{i}"),
-            "url": f"https://news.ddc.id/{t_cat}/{_sh('u', f'{batch_tag}_{i}')}",
-            "author": "Redaksi DDC",
-            "summary": summary,
-            "image_url": "",
-            "language": "id",
-            "content_hash": _sh("nh", f"{batch_tag}_{i}")
-        })
-    inserted_total += auto_ingest_to_supabase("news", "articles", news_list)
 
     # TAHAP 3: Social Posts (212) + Sentiment Results (140)
     _LIVE_BATCH_STATE.update({"status": "running", "total_rows_collected": 920})

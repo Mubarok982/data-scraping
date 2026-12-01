@@ -1737,36 +1737,52 @@ def auto_ingest_scraper_pipeline(category_hint: str, rows: list) -> dict:
         news_items = []
         for idx, r in enumerate(rows):
             if not isinstance(r, dict): continue
-            title = str(r.get("title") or r.get("judul") or r.get("headline") or f"Berita Terkini #{tag}-{idx}")[:200]
+            real_url = str(
+                r.get("url") or r.get("URL") or r.get("link") or r.get("Link")
+                or r.get("article_url") or r.get("source_url") or r.get("href") or ""
+            ).strip()
+            if not real_url.startswith(("http://", "https://")) or "ddc.id" in real_url.lower():
+                continue
+            title = str(r.get("title") or r.get("Title") or r.get("judul") or r.get("Judul") or r.get("headline") or "").strip()[:200]
+            if not title:
+                continue
             summary = str(r.get("summary") or r.get("ringkasan") or r.get("content") or r.get("description") or r.get("isi") or title)[:500]
             news_items.append({
-                "external_id": _short_hash("nw", f"{tag}_{idx}_{title[:20]}"),
+                "external_id": _short_hash("nw", f"{tag}_{idx}_{real_url[:40]}"),
                 "title": title,
                 "slug": _short_hash("slg", f"{tag}_{idx}_{title[:15]}"),
-                "url": f"https://news.ddc.id/{_short_hash('u', f'{tag}_{idx}_{title[:10]}')}",
-                "author": str(r.get("author") or r.get("penulis") or r.get("source") or r.get("sumber") or "Redaksi DDC")[:60],
+                "url": real_url[:500],
+                "author": str(r.get("author") or r.get("penulis") or r.get("source") or r.get("sumber") or "Portal Berita")[:60],
                 "summary": summary,
                 "image_url": str(r.get("image_url") or r.get("image") or "")[:250],
                 "language": "id",
                 "content_hash": _short_hash("nh", f"{tag}_{idx}_{summary[:25]}")
             })
-        c_dom += auto_ingest_to_supabase("news", "articles", news_items)
+        if news_items:
+            c_dom += auto_ingest_to_supabase("news", "articles", news_items)
 
     else:
         soc_items = []
         for idx, r in enumerate(rows):
             if not isinstance(r, dict): continue
-            content = str(r.get("content") or r.get("caption") or r.get("text") or r.get("teks") or r.get("title") or f"Post #{cat} #{tag}")[:500]
+            real_link = str(
+                r.get("permalink") or r.get("post_url") or r.get("Post_URL") or r.get("Link_Post")
+                or r.get("url") or r.get("URL") or r.get("link") or r.get("Link") or ""
+            ).strip()
+            if not real_link.startswith(("http://", "https://")) or "ddc.id" in real_link.lower():
+                continue
+            content = str(r.get("content") or r.get("caption") or r.get("text") or r.get("teks") or r.get("title") or f"Post #{cat}")[:500]
             soc_items.append({
-                "external_id": _short_hash("sp", f"{tag}_{idx}_{content[:15]}"),
+                "external_id": _short_hash("sp", f"{tag}_{idx}_{real_link[:40]}"),
                 "post_type": "post",
                 "content": content,
-                "permalink": f"https://soc.ddc.id/p/{_short_hash('p', f'{tag}_{idx}')}",
-                "media_url": str(r.get("media_url") or r.get("url") or "")[:250],
+                "permalink": real_link[:500],
+                "media_url": str(r.get("media_url") or "")[:250],
                 "content_hash": _short_hash("sh", f"{tag}_{idx}_{content[:20]}"),
                 "post_metadata": {"platform": cat or "social", "raw": r}
             })
-        c_dom += auto_ingest_to_supabase("social", "posts", soc_items)
+        if soc_items:
+            c_dom += auto_ingest_to_supabase("social", "posts", soc_items)
 
     # 3. Insert ke analytics.sentiment_results
     # sent_items = []
