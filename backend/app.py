@@ -365,7 +365,20 @@ def api_bank_data_catalog(
     schema_mode: Literal["semua", "standar", "mentah"] = "semua"
 ):
     files = scan_bank_data(category=category, tool=tool, schema_mode=schema_mode)
+    if not files:
+        try:
+            from backend.csv_snapshot import ensure_snapshots_if_empty
+            if ensure_snapshots_if_empty(limit_per_cat=500):
+                files = scan_bank_data(category=category, tool=tool, schema_mode=schema_mode)
+        except Exception as _snap_e:
+            print(f"⚠️ [Bank Data] Auto-snapshot dilewati: {_snap_e}")
     return {"status": "success", "total_files": len(files), "catalog": files}
+
+
+@app.post("/api/v1/bank-data/refresh-snapshots", tags=["0. Bank Data (Data Warehouse)"])
+def api_refresh_bank_snapshots(limit_per_cat: int = 500):
+    from backend.csv_snapshot import generate_bank_data_snapshots
+    return generate_bank_data_snapshots(limit_per_cat=min(max(limit_per_cat, 50), 2000), force=True)
 
 
 @app.get("/api/v1/bank-data/records", tags=["0. Bank Data (Data Warehouse)"])
@@ -1740,7 +1753,9 @@ try:
             from backend.db import get_dashboard_analytics, get_warehouse_summary_stats
             get_dashboard_analytics()
             get_warehouse_summary_stats()
-            print("[Pre-Warm] Cache analitik & ringkasan warehouse siap di memori.")
+            from backend.csv_snapshot import ensure_snapshots_if_empty
+            ensure_snapshots_if_empty(limit_per_cat=500)
+            print("[Pre-Warm] Cache analitik, ringkasan warehouse & CSV snapshot siap.")
         except Exception as _pw_e:
             print(f"[Pre-Warm] Dilewati: {_pw_e}")
 

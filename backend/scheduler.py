@@ -632,6 +632,12 @@ def run_real_batch_worker(*args, **kwargs):
         print(f"✅ [CRON WORKER LIVE] Selesai! {total_all} baris live masuk ke database kantor pada {finish_wib}.")
 
         try:
+            from backend.csv_snapshot import generate_bank_data_snapshots
+            generate_bank_data_snapshots(limit_per_cat=500, force=True)
+        except Exception as _snap_err:
+            print(f"⚠️ [CRON WORKER LIVE] Gagal update CSV snapshot: {_snap_err}")
+
+        try:
             import backend.performance as _ddc_perf
             _ddc_perf.clear_http_cache()
         except Exception:
