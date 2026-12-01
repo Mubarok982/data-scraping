@@ -3,6 +3,10 @@ services:
     image: ghcr.io/geek-product/data-warehouse:${IMAGE_TAG}
     container_name: ddc-dashboard
     restart: unless-stopped
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
     ports:
       - "7860:7860"
     env_file:
