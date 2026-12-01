@@ -360,7 +360,7 @@ def api_sync_all_csv_to_supabase():
 
 @app.get("/api/v1/bank-data/catalog", tags=["0. Bank Data (Data Warehouse)"])
 def api_bank_data_catalog(
-    category: Literal["semua", "keyword_trending", "berita", "facebook", "instagram", "tiktok", "twitter", "linkedin"] = "semua",
+    category: Literal["semua", "keyword_trending", "berita", "facebook", "instagram", "tiktok", "twitter", "threads", "linkedin"] = "semua",
     tool: Literal["semua", "apify", "diffbot", "newsdata", "brightdata", "kombine"] = "semua",
     schema_mode: Literal["semua", "standar", "mentah"] = "semua"
 ):
@@ -370,7 +370,7 @@ def api_bank_data_catalog(
 
 @app.get("/api/v1/bank-data/records", tags=["0. Bank Data (Data Warehouse)"])
 def api_bank_data_records(
-    category: Literal["semua", "keyword_trending", "berita", "facebook", "instagram", "tiktok", "twitter", "linkedin"] = "semua",
+    category: Literal["semua", "keyword_trending", "berita", "facebook", "instagram", "tiktok", "twitter", "threads", "linkedin"] = "semua",
     tool: Literal["semua", "apify", "diffbot", "newsdata", "brightdata", "kombine"] = "semua",
     schema_mode: Literal["standar", "semua", "mentah"] = "standar",
     filename: Optional[str] = Query(None, description="Filter nama file CSV spesifik"),
