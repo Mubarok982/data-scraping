@@ -988,10 +988,29 @@ def run_project_hunter(
         dedup.append(r)
 
     try:
-        from backend.open_api import extract_project_contact, classify_project_stage
+        from backend.sales_radar_sources import collect_all_wave_sources
+        _wave_rows = collect_all_wave_sources(keyword=keyword)
+        _seen_u = {str(x.get("url") or "").strip().lower() for x in dedup if x.get("url")}
+        _seen_t = {str(x.get("title") or "").strip().lower() for x in dedup if x.get("title")}
+        for _wr in _wave_rows:
+            _wu = str(_wr.get("url") or "").strip().lower()
+            _wt = str(_wr.get("title") or "").strip().lower()
+            if (_wu and _wu in _seen_u) or (_wt and _wt in _seen_t):
+                continue
+            if _wu:
+                _seen_u.add(_wu)
+            if _wt:
+                _seen_t.add(_wt)
+            dedup.append(_wr)
+    except Exception:
+        pass
+
+    try:
+        from backend.open_api import extract_project_contact, classify_project_stage, classify_signal_type
         for _item in dedup:
             _item.update(extract_project_contact(_item))
             _item.update(classify_project_stage(_item))
+            _item["signal_type"] = classify_signal_type(_item)
     except Exception:
         pass
     dedup.sort(key=lambda x: x.get("confidence_score", 0), reverse=True)

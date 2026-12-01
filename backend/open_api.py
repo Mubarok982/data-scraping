@@ -136,6 +136,38 @@ _OPEN_STAGE_KEYWORDS = (
 )
 
 
+
+def classify_signal_type(row: dict) -> str:
+    """Klasifikasikan jenis sinyal peluang Sales Radar (Wave 1 - Wave 3)."""
+    if not isinstance(row, dict):
+        return "DIRECT TENDER"
+    explicit = str(row.get("signal_type") or "").strip().upper()
+    if explicit in {
+        "DIRECT TENDER", "PRE-SALES / RUP", "AGGREGATOR",
+        "MARKETPLACE", "HIRING SIGNAL", "MARKET INTEL"
+    }:
+        return explicit
+
+    blob = " ".join([
+        str(row.get("source_platform") or ""),
+        str(row.get("platform") or ""),
+        str(row.get("title") or ""),
+        str(row.get("url") or ""),
+    ]).lower()
+
+    if "sirup" in blob or "rencana umum pengadaan" in blob:
+        return "PRE-SALES / RUP"
+    if any(k in blob for k in ("tenderspse", "indotender", "agregator", "aggregator")):
+        return "AGGREGATOR"
+    if "data inaproc" in blob or "data.inaproc.id" in blob:
+        return "MARKET INTEL"
+    if any(k in blob for k in ("tech in asia", "techinasia", "glints", "jobstreet", "hiring signal")):
+        return "HIRING SIGNAL"
+    if any(k in blob for k in ("projects.co.id", "sribu", "fastwork", "freelancer", "upwork")):
+        return "MARKETPLACE"
+    return "DIRECT TENDER"
+
+
 def classify_project_stage(row: dict) -> dict:
     """Deteksi status & label tahap paket pengadaan (open / planned / closed / info)."""
     if not isinstance(row, dict):

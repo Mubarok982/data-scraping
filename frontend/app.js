@@ -2978,6 +2978,17 @@ window.addEventListener('DOMContentLoaded', () => {
 
             const reason = r.fit_reason ? `<div class="text-[10px] text-[var(--bb-text-muted)] mt-0.5 line-clamp-1">${escHtml(r.fit_reason)}</div>` : "";
             const src = escHtml(r.source_platform || r.platform || "-");
+            const sigType = String(r.signal_type || "DIRECT TENDER").toUpperCase();
+            const sigCls = sigType === "DIRECT TENDER"
+                ? "bg-emerald-950/80 text-emerald-300 border-emerald-800"
+                : sigType === "PRE-SALES / RUP"
+                ? "bg-sky-950/80 text-sky-300 border-sky-800"
+                : sigType === "HIRING SIGNAL"
+                ? "bg-purple-950/80 text-purple-300 border-purple-800"
+                : sigType === "AGGREGATOR"
+                ? "bg-amber-950/80 text-amber-300 border-amber-800"
+                : "bg-slate-800 text-slate-300 border-slate-700";
+            const sigBadgeHtml = `<div class="mt-0.5"><span class="px-1 py-0.2 text-[9px] font-mono border ${sigCls}">[${escHtml(sigType)}]</span></div>`;
             const stgStatus = String(r.stage_status || "info").toLowerCase();
             const stgText = escHtml(r.package_stage || "Cek Portal");
             const stageHtml = stgStatus === "open"
@@ -3006,7 +3017,7 @@ window.addEventListener('DOMContentLoaded', () => {
             return `
                 <tr data-row-idx="${idx}" onclick="if(!event.target.closest('a') && window.bbSelectTableRow) window.bbSelectTableRow(${idx}, true)">
                     <td class="max-w-[280px]">${titleHtml}${reason}</td>
-                    <td class="whitespace-nowrap">${src}</td>
+                    <td class="whitespace-nowrap"><div>${src}</div>${sigBadgeHtml}</td>
                     <td class="whitespace-nowrap">${stageHtml}</td>
                     <td class="max-w-[180px] truncate" title="${svc}">${svc}</td>
                     <td class="whitespace-nowrap">
@@ -3025,7 +3036,8 @@ window.addEventListener('DOMContentLoaded', () => {
     function renderAllProjectVisuals() {
         if (!isProjectStandalone()) return;
         const _stgVal = (document.getElementById("proj-filter-stage")?.value || "").toLowerCase();
-        const filtered = filterProjectRows(projectRowsCache).filter((r) => !_stgVal || String(r.stage_status || "").toLowerCase() === _stgVal);
+        const _sigVal = (document.getElementById("proj-filter-signal")?.value || "").toLowerCase();
+        const filtered = filterProjectRows(projectRowsCache).filter((r) => (!_stgVal || String(r.stage_status || "").toLowerCase() === _stgVal) && (!_sigVal || String(r.signal_type || "").toLowerCase() === _sigVal));
         const colors = getThemeColors();
 
         // 1. Update 4 KPI
@@ -3886,7 +3898,8 @@ window.addEventListener('DOMContentLoaded', () => {
             ["SENTIMEN / FIT", row.confidence_status ? `${row.confidence_status} (${row.confidence_score ?? 0}%)` : (row.sentimen_diffbot ?? row.sentiment ?? "-")],
             ["BUDGET / VOL", row.budget || row.Values || row.formattedvalue || row.Likes || row.likes || "-"],
             ["KONTAK", row.contact || row.kontak || "-"],
-            ["TAHAP PAKET", row.package_stage || "-"]
+            ["TAHAP PAKET", row.package_stage || "-"],
+            ["JENIS SINYAL", row.signal_type || "-"]
         ];
         if (metaEl) {
             metaEl.innerHTML = metaPairs.map(([k, v]) => `

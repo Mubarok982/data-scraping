@@ -348,14 +348,50 @@
                             </select>
                         </div>
                         <div>
-                            <label for="proj-filter-source" class="bb-label">Filter Sumber Hasil</label>
+                            <label for="proj-filter-signal" class="bb-label">Jenis Sinyal Peluang</label>
+                            <select id="proj-filter-signal" onchange="ddcApplyProjectAll()" class="ddc-field">
+                                <option value="">-- Semua Jenis Sinyal --</option>
+                                <option value="direct tender">🎯 [DIRECT TENDER] Tender Resmi</option>
+                                <option value="pre-sales / rup">📋 [PRE-SALES / RUP] Rencana Anggaran</option>
+                                <option value="aggregator">🔎 [AGGREGATOR] TenderSPSE / IndoTender</option>
+                                <option value="marketplace">💼 [MARKETPLACE] Projects / Sribu / Fastwork</option>
+                                <option value="hiring signal">👥 [HIRING SIGNAL] IT Staff Augmentation</option>
+                                <option value="market intel">📊 [MARKET INTEL] Data INAPROC</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="proj-filter-source" class="bb-label">Filter Sumber Portal</label>
                             <select id="proj-filter-source" onchange="ddcApplyProjectAll()" class="ddc-field">
                                 <option value="">-- Semua Sumber --</option>
-                                <option value="spse">SPSE INAPROC (Tender / PL)</option>
-                                <option value="sirup">SiRUP INAPROC (RUP)</option>
-                                <option value="e-proc">E-Proc BUMN (PLN / Pos)</option>
-                                <option value="projects.co.id">Projects.co.id</option>
-                                <option value="linkedin">LinkedIn Project Lead</option>
+                                <optgroup label="Wave 1: Pemerintah &amp; BUMN">
+                                    <option value="spse">SPSE INAPROC (61 Portal)</option>
+                                    <option value="sirup">SiRUP INAPROC (RUP)</option>
+                                    <option value="data inaproc">Data INAPROC</option>
+                                    <option value="tenderspse">TenderSPSE (Agregator)</option>
+                                    <option value="indotender">IndoTender (Agregator)</option>
+                                    <option value="pln">PLN e-Procurement</option>
+                                    <option value="pos indonesia">Pos Indonesia e-Proc</option>
+                                    <option value="pelindo">Pelindo e-Procurement</option>
+                                    <option value="bank indonesia">Bank Indonesia</option>
+                                    <option value="pertamina">Pertamina e-Procurement</option>
+                                    <option value="inka">PT INKA e-Procurement</option>
+                                    <option value="ptpn">PTPN Integrated Procurement</option>
+                                    <option value="kbn">PT KBN e-Procurement</option>
+                                </optgroup>
+                                <optgroup label="Wave 2: Lembaga Internasional">
+                                    <option value="world bank">World Bank Opportunities</option>
+                                    <option value="adb">ADB Business Opportunities</option>
+                                    <option value="ungm">UNGM (United Nations)</option>
+                                </optgroup>
+                                <optgroup label="Wave 3: Swasta &amp; Marketplace">
+                                    <option value="linkedin">LinkedIn Project Lead</option>
+                                    <option value="projects.co.id">Projects.co.id</option>
+                                    <option value="sribu">Sribu</option>
+                                    <option value="fastwork">Fastwork</option>
+                                    <option value="tech in asia">Tech in Asia Jobs (Hiring)</option>
+                                    <option value="glints">Glints (Hiring)</option>
+                                    <option value="jobstreet">JobStreet (Hiring)</option>
+                                </optgroup>
                             </select>
                         </div>
                         <div>
@@ -663,11 +699,20 @@
                     <div><span class="text-[var(--bb-green)]">Esc</span> — Tutup Inspector / Help / Maximize</div>
                 </div>
             </div>
+            <div class="p-3 bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-1.5">
+                <div class="font-mono text-[11px] font-bold text-[var(--bb-amber)] uppercase">4. Aturan Labeling Jenis Sinyal Sales Radar (Wave 1 – Wave 3)</div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[var(--bb-text-muted)]">
+                    <div><span class="text-emerald-300 font-mono font-semibold">[DIRECT TENDER]</span> SPSE, E-Proc BUMN (PLN, Pelindo, BI, Pertamina, INKA, PTPN, KBN), World Bank, ADB, &amp; UNGM — peluang tender resmi siap proposal.</div>
+                    <div><span class="text-sky-300 font-mono font-semibold">[PRE-SALES / RUP]</span> SiRUP LKPP — rencana anggaran sebelum tayang; kirim profil Geekgarden ke Satker/PPK lebih awal.</div>
+                    <div><span class="text-amber-300 font-mono font-semibold">[AGGREGATOR]</span> TenderSPSE &amp; IndoTender — penemuan awal; wajib verifikasi tautan &amp; status asli di portal <em>buyer</em>.</div>
+                    <div><span class="text-purple-300 font-mono font-semibold">[HIRING SIGNAL] &amp; [MARKETPLACE]</span> Tech in Asia, Glints, JobStreet (tawarkan <strong>IT Staff Augmentation</strong>) &amp; Projects.co.id / Sribu / Fastwork.</div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
-<script src="/app.js?v=20261201_v4"></script>
+<script src="/app.js?v=20261201_wave123"></script>
 
 <!-- Modal Pop-Up Petunjuk Kontak & Eksekusi INAPROC -->
 <div id="project-guide-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">

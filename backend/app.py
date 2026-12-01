@@ -1870,9 +1870,11 @@ def _normalize_project_row(raw: dict) -> dict | None:
         out["contact"] = _c_info["contact"]
         out["contact_type"] = _c_info["contact_type"]
         out["contact_url"] = _c_info["contact_url"]
+        from backend.open_api import classify_signal_type
         _st_info = classify_project_stage(_merged_for_meta)
         out["package_stage"] = _st_info["package_stage"]
         out["stage_status"] = _st_info["stage_status"]
+        out["signal_type"] = classify_signal_type(_merged_for_meta)
     except Exception:
         out.setdefault("contact", out.get("company") or out.get("source_platform") or "-")
         out.setdefault("contact_type", "portal")
