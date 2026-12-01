@@ -1290,16 +1290,14 @@ let currentTab = 'supabase';
 
             if (filtered.length === 0) {
                 if (status) status.innerText = `⚠ 0 baris cocok di Keyword & Trend untuk "${q || '-'}" — klik [GRAFIK GLOBAL] atau jalankan <GO>.`;
-                if (BASE_ANALYTICS) renderChartsFromObject(BASE_ANALYTICS, false);
+                renderChartsFromObject({
+                    locations: [], top_people: [], top_viral: [], top_hashtags: [], top_keywords: [], timeline: [],
+                    sentiment_summary: { positive: 0, neutral: 0, negative: 0 }
+                }, true, `[${labels.join(' • ') || 'Keyword & Trend'}] (0 baris)`);
                 return;
             }
 
             const reactiveAn = buildReactiveAnalyticsFromRows(filtered, '', 'keyword_trending');
-            if (BASE_ANALYTICS) {
-                if (!reactiveAn.locations?.length) reactiveAn.locations = BASE_ANALYTICS.locations || [];
-                if (!reactiveAn.top_people?.length) reactiveAn.top_people = BASE_ANALYTICS.top_people || [];
-                if (!reactiveAn.top_hashtags?.length) reactiveAn.top_hashtags = BASE_ANALYTICS.top_hashtags || [];
-            }
             renderChartsFromObject(reactiveAn, true, `[${labels.join(' • ') || 'Keyword & Trend'}] (${filtered.length} baris)`);
             if (status) {
                 status.innerText = `✅ Menampilkan ${displayed.length} dari ${filtered.length} baris Keyword & Trend${labels.length ? ' • [' + labels.join(', ') + ']' : ''}.`;
@@ -1452,11 +1450,6 @@ let currentTab = 'supabase';
 
             const targetDomain = srcMode === 'db_all_sosmed' ? 'instagram' : pf;
             const reactiveAn = buildReactiveAnalyticsFromRows(filtered, '', targetDomain);
-            if (BASE_ANALYTICS) {
-                if (!reactiveAn.locations?.length) reactiveAn.locations = BASE_ANALYTICS.locations || [];
-                if (!reactiveAn.top_people?.length) reactiveAn.top_people = BASE_ANALYTICS.top_people || [];
-                if (!reactiveAn.top_hashtags?.length) reactiveAn.top_hashtags = BASE_ANALYTICS.top_hashtags || [];
-            }
             renderChartsFromObject(reactiveAn, true, `[${labels.join(' • ')}] (${filtered.length} baris)`);
             if (status) {
                 status.innerText = `✅ Menampilkan ${displayed.length} dari ${filtered.length} baris Sosmed • [${labels.join(', ')}].`;
@@ -1558,14 +1551,13 @@ let currentTab = 'supabase';
             const hasActiveFilter = Boolean(newsCat || prov || kab || dateFrom || dateTo || q || cat !== 'berita');
 
             if (hasActiveFilter && filtered.length === 0) {
-                status.innerText = `⚠ 0 baris cocok untuk filter ini (${cat}) — grafik menampilkan data global (klik RESET untuk muat ulang).`;
+                status.innerText = `⚠ 0 baris cocok untuk filter ini (${cat}) — klik [RESET] untuk kembali ke grafik global.`;
                 const locTitle = document.getElementById('title-chart-loc');
-                if (locTitle) locTitle.innerText = 'GEO POLARIZATION (WILAYAH)';
-                if (BASE_ANALYTICS) {
-                    renderChartsFromObject(BASE_ANALYTICS, false);
-                } else {
-                    loadAnalyticsCharts(false);
-                }
+                if (locTitle) locTitle.innerText = prov ? `🗺️ SEBARAN KAB/KOTA DI ${prov.toUpperCase()}` : 'GEO POLARIZATION (WILAYAH)';
+                renderChartsFromObject({
+                    locations: [], top_people: [], top_viral: [], top_hashtags: [], top_keywords: [], timeline: [],
+                    sentiment_summary: { positive: 0, neutral: 0, negative: 0 }
+                }, true, `[${activeLabels.join(' • ') || cat}] (0 baris)`);
                 return;
             }
 
@@ -1573,11 +1565,6 @@ let currentTab = 'supabase';
 
             if (hasActiveFilter) {
                 const reactiveAn = buildReactiveAnalyticsFromRows(filtered, prov, cat);
-                if (cat === 'keyword_trending' && BASE_ANALYTICS && !prov && !newsCat && !q) {
-                    if (!reactiveAn.locations?.length) reactiveAn.locations = BASE_ANALYTICS.locations || [];
-                    if (!reactiveAn.top_people?.length) reactiveAn.top_people = BASE_ANALYTICS.top_people || [];
-                    if (!reactiveAn.top_hashtags?.length) reactiveAn.top_hashtags = BASE_ANALYTICS.top_hashtags || [];
-                    }
                 renderChartsFromObject(reactiveAn, true, `[${activeLabels.join(' • ')}] (${filtered.length} baris)`);
             } else if (BASE_ANALYTICS) {
                 const locTitle = document.getElementById('title-chart-loc');
