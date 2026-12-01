@@ -154,7 +154,9 @@ def detect_csv_metadata(filepath: str) -> dict:
         category = "tiktok"
     elif "twitter" in norm_path:
         category = "twitter"
-    elif any(k in norm_path for k in ["kueri_terkait", "related_queries", "/keyword/", "/trending/"]):
+    elif "threads" in norm_path:
+        category = "threads"
+    elif any(k in norm_path for k in ["kueri_terkait", "related_queries", "/keyword/", "/trending/", "keyword_trending", "db_keyword"]):
         category = "keyword_trending"
     else:
         category = "berita"
