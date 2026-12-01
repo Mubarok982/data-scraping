@@ -442,6 +442,7 @@ def _fetch_one_spse_portal(inst: str, mode: str, search_terms: list[str], keywor
                 rows.append({
                     "platform": "b2b_indonesia",
                     "source_platform": f"SPSE INAPROC ({inst.upper()} - {'Tender' if mode == 'lelang' else 'Non-Tender'})",
+                    "package_stage": tahap or "Pengumuman SPSE",
                     "title": nama_paket,
                     "company": instansi or f"LPSE {inst.upper()}",
                     "budget": hps or "APBN/APBD",
@@ -986,5 +987,12 @@ def run_project_hunter(
         seen.add(key)
         dedup.append(r)
 
+    try:
+        from backend.open_api import extract_project_contact, classify_project_stage
+        for _item in dedup:
+            _item.update(extract_project_contact(_item))
+            _item.update(classify_project_stage(_item))
+    except Exception:
+        pass
     dedup.sort(key=lambda x: x.get("confidence_score", 0), reverse=True)
     return dedup[:max_results]

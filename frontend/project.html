@@ -351,12 +351,20 @@
                             <label for="proj-filter-source" class="bb-label">Filter Sumber Hasil</label>
                             <select id="proj-filter-source" onchange="ddcApplyProjectAll()" class="ddc-field">
                                 <option value="">-- Semua Sumber --</option>
-                                <option value="linkedin">LinkedIn Project Lead</option>
+                                <option value="spse">SPSE INAPROC (Tender / PL)</option>
+                                <option value="sirup">SiRUP INAPROC (RUP)</option>
+                                <option value="e-proc">E-Proc BUMN (PLN / Pos)</option>
                                 <option value="projects.co.id">Projects.co.id</option>
-                                <option value="freelancer">Freelancer.com</option>
-                                <option value="sribu">Sribu</option>
-                                <option value="upwork">Upwork</option>
-                                <option value="fastwork">Fastwork</option>
+                                <option value="linkedin">LinkedIn Project Lead</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="proj-filter-stage" class="bb-label">Tahap Paket Pengadaan</label>
+                            <select id="proj-filter-stage" onchange="ddcApplyProjectAll()" class="ddc-field">
+                                <option value="">-- Semua Tahap Paket --</option>
+                                <option value="open">🟢 Buka / Aktif (Bisa Ikut)</option>
+                                <option value="planned">📋 Rencana RUP (Pre-Sales)</option>
+                                <option value="closed">🔒 Sudah Tutup / Kontrak</option>
                             </select>
                         </div>
                         <div>
@@ -472,6 +480,7 @@
                 </div>
 
                 <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="document.getElementById('project-guide-modal')?.classList.remove('hidden')" class="bb-btn !py-0.5 !px-2 !text-[10px] border border-[var(--bb-cyan)] text-[var(--bb-cyan)] hover:bg-[var(--bb-panel-hover)]">? PANDUAN KONTAK &amp; INAPROC</button>
                     <a id="btn-download" href="#" class="hidden bb-btn bb-btn-green !py-0.5 !px-2 !text-[10px]">↓ CSV</a>
                     <button type="button" onclick="bbToggleMaximize(this)" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[⛶]</button>
                 </div>
@@ -485,6 +494,61 @@
                             <tr><td class="p-6 text-center text-[var(--bb-text-muted)] font-mono text-xs">MEMUAT PELUANG PROJECT...</td></tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- [P6] Petunjuk Penggunaan Kontak & Eksekusi INAPROC -->
+        <div id="project-contact-guide" class="bb-panel">
+            <div class="bb-panel-header flex-wrap">
+                <div class="flex items-center gap-2">
+                    <span>[P6] PETUNJUK PENGGUNAAN KONTAK &amp; EKSEKUSI INAPROC</span>
+                    <span class="px-1.5 py-0.5 bg-[var(--bb-bg-elev)] border border-[var(--bb-cyan)] text-[var(--bb-cyan)] text-[10px]">
+                        SOP SALES / BD
+                    </span>
+                </div>
+                <button type="button" onclick="bbToggleMaximize(this)" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[⛶]</button>
+            </div>
+            <div class="bb-panel-body space-y-2.5 text-[11px] leading-relaxed text-[var(--bb-text)]">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <!-- Kartu 1: Cara Pakai Kolom Kontak -->
+                    <div class="p-2.5 bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-1">
+                        <div class="font-mono text-[10px] font-bold text-[var(--bb-amber)] uppercase">1. Cara Menggunakan Kolom KONTAK</div>
+                        <ul class="space-y-1 text-[var(--bb-text-muted)]">
+                            <li><span class="text-emerald-300 font-semibold">✉ Email / 💬 WA / ☎ Telp:</span> Klik langsung untuk mengirim penawaran, <em>company profile</em>, atau menghubungi PIC proyek.</li>
+                            <li><span class="text-[var(--bb-cyan)] font-semibold">↗ Kontak LPSE / Portal:</span> Membuka halaman <strong>Kontak Kami</strong> resmi instansi (berisi WA helpdesk LPSE/SIKAP, call center <code>144</code>, tiket <code>bantuan.inaproc.id</code>, &amp; alamat kantor).</li>
+                            <li><span class="text-[var(--bb-text)] font-semibold">Klik Baris Tabel:</span> Membuka modal detail lengkap (HPS/Budget, Tahap Paket, Satker, &amp; link dokumen).</li>
+                        </ul>
+                    </div>
+
+                    <!-- Kartu 2: Arti Badge Tahap Paket -->
+                    <div class="p-2.5 bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-1">
+                        <div class="font-mono text-[10px] font-bold text-[var(--bb-amber)] uppercase">2. Filter &amp; Arti Badge TAHAP PAKET</div>
+                        <ul class="space-y-1 text-[var(--bb-text-muted)]">
+                            <li><span class="px-1 py-0.2 bg-emerald-950/90 text-emerald-300 border border-emerald-700 font-mono text-[10px]">🟢 BUKA</span> Paket masih tahap pengumuman, pendaftaran, <em>aanwijzing</em>, atau pemasukan penawaran — <strong>prioritas tindak lanjut</strong>.</li>
+                            <li><span class="px-1 py-0.2 bg-sky-950/90 text-sky-300 border border-sky-700 font-mono text-[10px]">📋 RUP</span> Paket rencana anggaran dari <strong>SiRUP INAPROC</strong> (belum tayang lelang) — cocok untuk <strong>pre-sales</strong> ke Satker/PPK.</li>
+                            <li><span class="px-1 py-0.2 bg-rose-950/90 text-rose-300 border border-rose-700 font-mono text-[10px]">🔒 TUTUP</span> Sudah masuk evaluasi, pemenang, atau <strong>Penandatanganan Kontrak</strong> — jadikan referensi HPS &amp; target proyek berikutnya.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Kartu 3: Alur Eksekusi SPSE & SiRUP INAPROC -->
+                <div class="p-2.5 bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-1.5">
+                    <div class="font-mono text-[10px] font-bold text-[var(--bb-cyan)] uppercase">3. Alur Eksekusi Proyek Pemerintah (SPSE &amp; SiRUP INAPROC)</div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-[var(--bb-text-muted)]">
+                        <div class="p-2 bg-[var(--bb-bg)] border border-[var(--bb-border)]">
+                            <div class="font-semibold text-[var(--bb-text)] mb-0.5">A. Persiapan Akun SIKAP</div>
+                            Daftar penyedia di portal SPSE &amp; lengkapi profil <strong>SIKAP</strong> (NIB KBLI IT <code>62019</code>, akta, NPWP, status pajak KSWP valid, &amp; pengalaman kontrak). Gunakan kontak LPSE jika butuh verifikasi.
+                        </div>
+                        <div class="p-2 bg-[var(--bb-bg)] border border-[var(--bb-border)]">
+                            <div class="font-semibold text-[var(--bb-text)] mb-0.5">B. Tender / Seleksi (&gt; Rp 200 Jt)</div>
+                            Login SPSE → klik <strong>Ikut Tender</strong> → unduh <strong>KAK.pdf</strong> &amp; Dokumen Pemilihan → ikuti <em>Aanwijzing</em> → unggah penawaran administrasi, teknis, &amp; harga sebelum batas jadwal.
+                        </div>
+                        <div class="p-2 bg-[var(--bb-bg)] border border-[var(--bb-border)]">
+                            <div class="font-semibold text-[var(--bb-text)] mb-0.5">C. Non-Tender / PL &amp; SiRUP</div>
+                            Pengadaan Langsung (&lt; Rp 200 Jt) memakai undangan Pejabat Pengadaan. Unduh <strong>KAK.pdf</strong>, catat Satker &amp; alamat kerja, lalu kirim profil Geekgarden agar masuk daftar undangan berikutnya.
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -603,6 +667,57 @@
     </div>
 </div>
 
-<script src="/app.js?v=20261125_bb_term"></script>
+<script src="/app.js?v=20261201_v4"></script>
+
+<!-- Modal Pop-Up Petunjuk Kontak & Eksekusi INAPROC -->
+<div id="project-guide-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="bb-panel w-full max-w-4xl max-h-[88vh] overflow-y-auto shadow-2xl border border-[var(--bb-cyan)]">
+        <div class="bb-panel-header sticky top-0 z-10">
+            <div class="flex items-center gap-2">
+                <span>PETUNJUK PENGGUNAAN KONTAK &amp; EKSEKUSI INAPROC</span>
+                <span class="px-1.5 py-0.5 bg-[var(--bb-bg-elev)] border border-[var(--bb-cyan)] text-[var(--bb-cyan)] text-[10px]">SOP SALES / BD</span>
+            </div>
+            <button type="button" onclick="document.getElementById('project-guide-modal').classList.add('hidden')" class="px-2 py-0.5 text-[11px] font-mono text-[var(--bb-amber)] hover:bg-[var(--bb-panel-hover)]">[✕ TUTUP]</button>
+        </div>
+        <div class="bb-panel-body space-y-3 text-[12px] leading-relaxed text-[var(--bb-text)]">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <div class="p-3 bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-1.5">
+                    <div class="font-mono text-[11px] font-bold text-[var(--bb-amber)] uppercase">1. Cara Menggunakan Kolom KONTAK</div>
+                    <ul class="space-y-1.5 text-[var(--bb-text-muted)]">
+                        <li><span class="text-emerald-300 font-semibold">✉ Email / 💬 WA / ☎ Telp:</span> Klik langsung untuk mengirim penawaran, <em>company profile</em>, atau menghubungi PIC proyek.</li>
+                        <li><span class="text-[var(--bb-cyan)] font-semibold">↗ Kontak LPSE / Portal:</span> Membuka halaman <strong>Kontak Kami</strong> resmi instansi (WA helpdesk LPSE/SIKAP, call center <code>144</code>, tiket <code>bantuan.inaproc.id</code>, &amp; alamat kantor).</li>
+                        <li><span class="text-[var(--bb-text)] font-semibold">Klik Baris Tabel:</span> Membuka modal detail lengkap (HPS/Budget, Tahap Paket, Satker, &amp; link dokumen).</li>
+                    </ul>
+                </div>
+                <div class="p-3 bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-1.5">
+                    <div class="font-mono text-[11px] font-bold text-[var(--bb-amber)] uppercase">2. Arti Badge Kolom TAHAP</div>
+                    <ul class="space-y-1.5 text-[var(--bb-text-muted)]">
+                        <li><span class="px-1.5 py-0.5 bg-emerald-950/90 text-emerald-300 border border-emerald-700 font-mono text-[10px]">🟢 BUKA</span> Paket masih tahap pengumuman, pendaftaran, <em>aanwijzing</em>, atau pemasukan penawaran — <strong>prioritas tindak lanjut</strong>.</li>
+                        <li><span class="px-1.5 py-0.5 bg-sky-950/90 text-sky-300 border border-sky-700 font-mono text-[10px]">📋 RUP</span> Paket rencana anggaran dari <strong>SiRUP INAPROC</strong> (belum tayang lelang) — cocok untuk <strong>pre-sales</strong> ke Satker/PPK.</li>
+                        <li><span class="px-1.5 py-0.5 bg-rose-950/90 text-rose-300 border border-rose-700 font-mono text-[10px]">🔒 TUTUP</span> Sudah masuk evaluasi, pemenang, atau <strong>Penandatanganan Kontrak</strong> — jadikan referensi HPS &amp; target proyek berikutnya.</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="p-3 bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-2">
+                <div class="font-mono text-[11px] font-bold text-[var(--bb-cyan)] uppercase">3. Alur Eksekusi Proyek Pemerintah (SPSE &amp; SiRUP INAPROC)</div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-[var(--bb-text-muted)]">
+                    <div class="p-2.5 bg-[var(--bb-bg)] border border-[var(--bb-border)]">
+                        <div class="font-semibold text-[var(--bb-text)] mb-1">A. Persiapan Akun SIKAP</div>
+                        Daftar penyedia di portal SPSE &amp; lengkapi profil <strong>SIKAP</strong> (NIB KBLI IT <code>62019</code>, akta, NPWP, status pajak KSWP valid, &amp; pengalaman kontrak). Gunakan kontak LPSE jika butuh verifikasi.
+                    </div>
+                    <div class="p-2.5 bg-[var(--bb-bg)] border border-[var(--bb-border)]">
+                        <div class="font-semibold text-[var(--bb-text)] mb-1">B. Tender / Seleksi (&gt; Rp 200 Jt)</div>
+                        Login SPSE → klik <strong>Ikut Tender</strong> → unduh <strong>KAK.pdf</strong> &amp; Dokumen Pemilihan → ikuti <em>Aanwijzing</em> → unggah penawaran administrasi, teknis, &amp; harga sebelum batas jadwal.
+                    </div>
+                    <div class="p-2.5 bg-[var(--bb-bg)] border border-[var(--bb-border)]">
+                        <div class="font-semibold text-[var(--bb-text)] mb-1">C. Non-Tender / PL &amp; SiRUP</div>
+                        Pengadaan Langsung (&lt; Rp 200 Jt) memakai undangan Pejabat Pengadaan. Unduh <strong>KAK.pdf</strong>, catat Satker &amp; alamat kerja, lalu kirim profil Geekgarden agar masuk daftar undangan berikutnya.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 </body>
 </html>

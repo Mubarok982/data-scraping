@@ -1680,10 +1680,22 @@ let currentTab = 'supabase';
                     const rows = json.data || [];
                     if (currentTab === 'project') {
                         window.__LAST_PROJECT_ROWS = (typeof mergeProjectRows === 'function') ? mergeProjectRows(rows, window.__LAST_PROJECT_ROWS || []) : rows;
+                        if (typeof projectRowsCache !== 'undefined' && Array.isArray(projectRowsCache)) {
+                            const seenProj = new Set(projectRowsCache.map(x => String(x.url || x.title || '').trim().toLowerCase()));
+                            const freshProj = rows.filter(x => {
+                                const k = String(x.url || x.title || '').trim().toLowerCase();
+                                return k && !seenProj.has(k);
+                            });
+                            projectRowsCache = [...freshProj, ...projectRowsCache];
+                        }
+                        if (typeof renderAllProjectVisuals === 'function' && typeof isProjectStandalone === 'function' && isProjectStandalone()) {
+                            renderAllProjectVisuals();
+                        } else if (typeof applyProjectFilters === 'function') {
+                            applyProjectFilters();
+                        }
                         if (!window.__PROJECT_HISTORY_LOADED && typeof loadProjectHistory === 'function') { loadProjectHistory(true); }
                         const s = json.confidence_summary || {};
-                        applyProjectFilters();
-                        status.innerText = `✅ Ditemukan ${rows.length} project • Fix Bisa Masuk: ${s.fix_bisa_masuk || 0} • Fifty-Fifty: ${s.fifty_fifty || 0} • Tidak Bisa: ${s.tidak_bisa || 0}`;
+                        status.innerText = `✅ Ditemukan ${rows.length} project baru • Fix Bisa Masuk: ${s.fix_bisa_masuk || 0} • Fifty-Fifty: ${s.fifty_fifty || 0} • Tidak Bisa: ${s.tidak_bisa || 0}`;
                     } else if (currentTab === 'keyword') {
                         window.__LAST_KEYWORD_ROWS = rows;
                         window.__LAST_KEYWORD_QUERY = (document.getElementById('kw-input')?.value || '').trim();
@@ -1699,6 +1711,23 @@ let currentTab = 'supabase';
                         renderTable(rows);
                         document.getElementById('row-count').innerText = json.total || rows.length || 0;
                         status.innerText = `✅ Selesai! ${rows.length} postingan ${pfDone.toUpperCase()} disimpan & grafik diperbarui.`;
+                    } else if (currentTab === 'berita') {
+                        window.__LAST_BERITA_ROWS = rows;
+                        DOMAIN_ROWS_CACHE['berita'] = null;
+                        renderTable(rows);
+                        document.getElementById('row-count').innerText = json.total || rows.length || 0;
+                        const brTopic = (document.getElementById('br-input')?.value || document.getElementById('news-input')?.value || '').trim();
+                        const brEng = (document.getElementById('br-engine')?.value || '').trim();
+                        const brLabels = [
+                            'Portal Berita',
+                            brEng ? `Engine: ${brEng}` : '',
+                            brTopic ? `Topik: "${brTopic}"` : ''
+                        ].filter(Boolean);
+                        if (typeof buildReactiveAnalyticsFromRows === 'function' && typeof renderChartsFromObject === 'function') {
+                            const reactiveAn = buildReactiveAnalyticsFromRows(rows, '', 'berita');
+                            renderChartsFromObject(reactiveAn, true, `[${brLabels.join(' • ')}] (${rows.length} artikel baru)`);
+                        }
+                        status.innerText = `✅ Selesai! ${rows.length} artikel berita disimpan & grafik diperbarui.`;
                     } else {
                         renderTable(rows);
                         document.getElementById('row-count').innerText = json.total || 0;
@@ -1712,6 +1741,8 @@ let currentTab = 'supabase';
                         await Promise.all([refreshTelemetry(), applyKeywordTabFilters(true)]);
                     } else if (currentTab === 'sosmed') {
                         await Promise.all([refreshTelemetry(), applySosmedTabFilters(true)]);
+                    } else if (currentTab === 'berita' || currentTab === 'project') {
+                        await refreshTelemetry();
                     } else {
                         await forceReloadAll();
                     }
@@ -2915,15 +2946,17 @@ window.addEventListener('DOMContentLoaded', () => {
             <tr>
                 <th>Project</th>
                 <th>Sumber</th>
+                <th>Tahap</th>
                 <th>Layanan</th>
                 <th>Confidence</th>
                 <th>Budget</th>
+                <th>Kontak</th>
                 <th>Tanggal</th>
             </tr>
         `;
 
         if (!slice.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-[var(--bb-text-muted)] font-mono text-xs">TIDAK ADA DATA PROJECT UNTUK FILTER INI.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-[var(--bb-text-muted)] font-mono text-xs">TIDAK ADA DATA PROJECT UNTUK FILTER INI.</td></tr>';
             return;
         }
 
@@ -2945,8 +2978,28 @@ window.addEventListener('DOMContentLoaded', () => {
 
             const reason = r.fit_reason ? `<div class="text-[10px] text-[var(--bb-text-muted)] mt-0.5 line-clamp-1">${escHtml(r.fit_reason)}</div>` : "";
             const src = escHtml(r.source_platform || r.platform || "-");
+            const stgStatus = String(r.stage_status || "info").toLowerCase();
+            const stgText = escHtml(r.package_stage || "Cek Portal");
+            const stageHtml = stgStatus === "open"
+                ? `<span class="px-1.5 py-0.5 text-[10px] font-semibold border bg-emerald-950/90 text-emerald-300 border-emerald-700" title="${stgText}">🟢 BUKA</span><div class="text-[9px] text-[var(--bb-text-muted)] mt-0.5 max-w-[140px] truncate" title="${stgText}">${stgText}</div>`
+                : stgStatus === "planned"
+                ? `<span class="px-1.5 py-0.5 text-[10px] font-semibold border bg-sky-950/90 text-sky-300 border-sky-700" title="${stgText}">📋 RUP</span><div class="text-[9px] text-[var(--bb-text-muted)] mt-0.5 max-w-[140px] truncate" title="${stgText}">${stgText}</div>`
+                : stgStatus === "closed"
+                ? `<span class="px-1.5 py-0.5 text-[10px] font-semibold border bg-rose-950/90 text-rose-300 border-rose-700" title="${stgText}">🔒 TUTUP</span><div class="text-[9px] text-[var(--bb-text-muted)] mt-0.5 max-w-[140px] truncate" title="${stgText}">${stgText}</div>`
+                : `<span class="px-1.5 py-0.5 text-[10px] font-semibold border bg-slate-800 text-slate-300 border-slate-700" title="${stgText}">ℹ INFO</span><div class="text-[9px] text-[var(--bb-text-muted)] mt-0.5 max-w-[140px] truncate" title="${stgText}">${stgText}</div>`;
             const svc = escHtml(r.project_service_type || r.matched_services || "-");
             const budget = escHtml(r.budget || "-");
+            const contactRaw = String(r.contact || r.company || r.source_platform || "-").trim();
+            const contactLabel = escHtml(contactRaw || "-");
+            const contactUrl = String(r.contact_url || url || "").trim();
+            const contactType = String(r.contact_type || "").toLowerCase();
+            const contactIcon = contactType === "email" ? "✉ " : contactType === "whatsapp" ? "💬 " : contactType === "phone" ? "☎ " : contactType === "telegram" ? "✈ " : "↗ ";
+            const contactCls = (contactType === "email" || contactType === "whatsapp")
+                ? "text-emerald-300 hover:underline"
+                : "text-[var(--bb-cyan)] hover:underline";
+            const contactHtml = contactUrl && /^(https?:\/\/|mailto:|tel:)/i.test(contactUrl)
+                ? `<a href="${escHtml(contactUrl)}" target="_blank" rel="noopener noreferrer" class="${contactCls}" title="${contactLabel}">${contactIcon}${contactLabel}</a>`
+                : `<span class="text-[var(--bb-text-muted)]">${contactLabel}</span>`;
             const dtMatch = String(r.published_at || r.created_at || "").match(/\d{4}-\d{2}-\d{2}/);
             const dt = dtMatch ? dtMatch[0] : "-";
 
@@ -2954,6 +3007,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 <tr data-row-idx="${idx}" onclick="if(!event.target.closest('a') && window.bbSelectTableRow) window.bbSelectTableRow(${idx}, true)">
                     <td class="max-w-[280px]">${titleHtml}${reason}</td>
                     <td class="whitespace-nowrap">${src}</td>
+                    <td class="whitespace-nowrap">${stageHtml}</td>
                     <td class="max-w-[180px] truncate" title="${svc}">${svc}</td>
                     <td class="whitespace-nowrap">
                         <span class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold border ${badgeCls}">
@@ -2961,6 +3015,7 @@ window.addEventListener('DOMContentLoaded', () => {
                         </span>
                     </td>
                     <td class="whitespace-nowrap">${budget}</td>
+                    <td class="whitespace-nowrap max-w-[190px] truncate">${contactHtml}</td>
                     <td class="whitespace-nowrap font-mono text-[10px]">${dt}</td>
                 </tr>
             `;
@@ -2969,7 +3024,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function renderAllProjectVisuals() {
         if (!isProjectStandalone()) return;
-        const filtered = filterProjectRows(projectRowsCache);
+        const _stgVal = (document.getElementById("proj-filter-stage")?.value || "").toLowerCase();
+        const filtered = filterProjectRows(projectRowsCache).filter((r) => !_stgVal || String(r.stage_status || "").toLowerCase() === _stgVal);
         const colors = getThemeColors();
 
         // 1. Update 4 KPI
@@ -3828,7 +3884,9 @@ window.addEventListener('DOMContentLoaded', () => {
             ["TANGGAL", row.published_at || row.tanggal || row.Tanggal || row.waktu_scrape || row.created_at || "-"],
             ["AUTHOR / USER", row.username || row.Username || row.penulis || row["Penulis berita"] || row.author || row.Nama || "-"],
             ["SENTIMEN / FIT", row.confidence_status ? `${row.confidence_status} (${row.confidence_score ?? 0}%)` : (row.sentimen_diffbot ?? row.sentiment ?? "-")],
-            ["BUDGET / VOL", row.budget || row.Values || row.formattedvalue || row.Likes || row.likes || "-"]
+            ["BUDGET / VOL", row.budget || row.Values || row.formattedvalue || row.Likes || row.likes || "-"],
+            ["KONTAK", row.contact || row.kontak || "-"],
+            ["TAHAP PAKET", row.package_stage || "-"]
         ];
         if (metaEl) {
             metaEl.innerHTML = metaPairs.map(([k, v]) => `
