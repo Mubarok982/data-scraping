@@ -70,7 +70,16 @@ def harvest_urls_by_dork(dork_query: str, max_urls: int = 10) -> list[str]:
             break
         try:
             client = primp.Client(impersonate="chrome_131", verify=False, timeout=20)
-            res = client.get(url)
+            try:
+                res = client.get(url)
+            finally:
+                _c_close = getattr(client, "close", None)
+                if callable(_c_close):
+                    try:
+                        _c_close()
+                    except Exception:
+                        pass
+                del client
             if res.status_code == 200 and res.text:
                 tree = lxml_html.fromstring(res.text)
                 for href in tree.xpath("//a/@href"):
@@ -328,29 +337,38 @@ def scrape_berita_brightdata(req: BeritaBaseRequest):
 
     rows = []
     client = primp.Client(impersonate="chrome_131", verify=False, timeout=25)
-    for u in urls[:req.max_results]:
-        try:
-            r = client.get(u)
-            tree = lxml_html.fromstring(r.text)
-            title_el = tree.xpath("//title/text()")
-            paragraphs = " ".join([p.strip() for p in tree.xpath("//p//text()") if len(p.strip()) > 30])
-            rows.append({
-                "Tool": "Bright Data",
-                "Platform": "Berita",
-                "Tanggal": datetime.now().strftime("%Y-%m-%d"),
-                "Penulis": "Redaksi",
-                "Link": u,
-                "Judul": title_el[0].strip() if title_el else req.keyword_or_url,
-                "Isi_Berita": paragraphs[:4000],
-                "Likes": 0,
-                "Comments": 0,
-                "Shares": 0
-            })
-        except Exception:
-            continue
+    try:
+        for u in urls[:req.max_results]:
+            try:
+                r = client.get(u)
+                tree = lxml_html.fromstring(r.text)
+                title_el = tree.xpath("//title/text()")
+                paragraphs = " ".join([p.strip() for p in tree.xpath("//p//text()") if len(p.strip()) > 30])
+                rows.append({
+                    "Tool": "Bright Data",
+                    "Platform": "Berita",
+                    "Tanggal": datetime.now().strftime("%Y-%m-%d"),
+                    "Penulis": "Redaksi",
+                    "Link": u,
+                    "Judul": title_el[0].strip() if title_el else req.keyword_or_url,
+                    "Isi_Berita": paragraphs[:4000],
+                    "Likes": 0,
+                    "Comments": 0,
+                    "Shares": 0
+                })
+            except Exception:
+                continue
 
-    csv_file = save_platform_csv(rows, "berita", f"brightdata_berita_topik_{req.keyword_or_url}") if req.save_csv else None
-    return {"status": "success", "engine": "brightdata", "total": len(rows), "csv": csv_file, "data": rows}
+        csv_file = save_platform_csv(rows, "berita", f"brightdata_berita_topik_{req.keyword_or_url}") if req.save_csv else None
+        return {"status": "success", "engine": "brightdata", "total": len(rows), "csv": csv_file, "data": rows}
+    finally:
+        _c_close = getattr(client, 'close', None)
+        if callable(_c_close):
+            try:
+                _c_close()
+            except Exception:
+                pass
+        del client
 
 
 @app.post("/api/v1/berita/kombine", tags=["2. Berita Scraper Service"])

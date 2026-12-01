@@ -89,29 +89,50 @@ def zerogpu_healthcheck(ping: str = "ok") -> str:
     return f"ZeroGPU Ready: {ping}"
 
 
-def safe_http_get(url: str, params: Optional[dict] = None, timeout: int = 20) -> str:
+import threading as _http_threading
+from requests.adapters import HTTPAdapter as _HTTPAdapter
+
+_OUTBOUND_HTTP_SEM = _http_threading.Semaphore(6)
+_SHARED_REQ_SESSION = requests.Session()
+_SHARED_REQ_SESSION.mount("http://", _HTTPAdapter(pool_connections=8, pool_maxsize=8))
+_SHARED_REQ_SESSION.mount("https://", _HTTPAdapter(pool_connections=8, pool_maxsize=8))
+
+
+def safe_http_get(url: str, params: Optional[dict] = None, timeout: int = 15) -> str:
     if params:
         q_str = urllib.parse.urlencode(params)
         url = f"{url}{'&' if '?' in url else '?'}{q_str}"
 
-    for imp in ("chrome_120", "chrome_116", None):
+    eff_timeout = min(int(timeout or 15), 15)
+    with _OUTBOUND_HTTP_SEM:
+        for imp in ("chrome_120", None):
+            client = None
+            try:
+                client = (
+                    primp.Client(impersonate=imp, verify=False, timeout=eff_timeout, headers=DEFAULT_HEADERS)
+                    if imp else primp.Client(verify=False, timeout=eff_timeout, headers=DEFAULT_HEADERS)
+                )
+                res = client.get(url)
+                if res.status_code == 200 and res.text:
+                    return res.text
+            except Exception:
+                continue
+            finally:
+                if client is not None:
+                    close_fn = getattr(client, "close", None)
+                    if callable(close_fn):
+                        try:
+                            close_fn()
+                        except Exception:
+                            pass
+                    del client
+
         try:
-            client = (
-                primp.Client(impersonate=imp, verify=False, timeout=timeout, headers=DEFAULT_HEADERS)
-                if imp else primp.Client(verify=False, timeout=timeout, headers=DEFAULT_HEADERS)
-            )
-            res = client.get(url)
-            if res.status_code == 200 and res.text:
+            res = _SHARED_REQ_SESSION.get(url, headers=DEFAULT_HEADERS, timeout=(5, eff_timeout))
+            if res.status_code == 200:
                 return res.text
         except Exception:
-            continue
-
-    try:
-        res = requests.get(url, headers=DEFAULT_HEADERS, timeout=timeout)
-        if res.status_code == 200:
-            return res.text
-    except Exception:
-        pass
+            pass
     return ""
 
 
@@ -1557,34 +1578,58 @@ def trigger_test_notification():
 from starlette.responses import Response as _StarletteResponse
 import threading as _app_threading
 import json as _app_json
+from concurrent.futures import ThreadPoolExecutor as _AppThreadPool
+
+_INGEST_EXECUTOR = _AppThreadPool(max_workers=2, thread_name_prefix="ddc-ingest")
+_INGEST_SLOTS = _app_threading.Semaphore(4)
+_MAX_INGEST_BYTES = 8 * 1024 * 1024      # maks 8 MB untuk auto-ingest buffer
+_MAX_HTTP_CACHE_BYTES = 1536 * 1024      # maks 1.5 MB agar RAM tidak bengkak
 
 @app.middleware("http")
 async def auto_ingest_scraper_middleware(request, call_next):
     response = await call_next(request)
     path = request.url.path.lower()
-    # Tangkap semua eksekusi endpoint scraper (keyword, berita, sosmed) secara otomatis
+    # Tangkap eksekusi endpoint scraper dengan batas pool & ukuran payload
     if os.getenv("DISABLE_DB_INGEST", "0") != "1" and request.method == "POST" and any(p in path for p in ("/api/v1/keyword/", "/api/v1/berita/", "/api/v1/sosmed/")):
         try:
-            body_bytes = b""
+            cl = int(response.headers.get("content-length") or 0)
+            if cl > _MAX_INGEST_BYTES:
+                return response
+
+            chunks = []
+            total_sz = 0
             async for chunk in response.body_iterator:
-                body_bytes += chunk
+                chunks.append(chunk)
+                total_sz += len(chunk)
+            body_bytes = b"".join(chunks)
+            del chunks
 
-            def _bg_ingest(raw_bytes, req_path):
-                try:
-                    payload = _app_json.loads(raw_bytes.decode("utf-8", errors="ignore"))
-                    rows = payload.get("data") or payload.get("results") or []
-                    if isinstance(rows, list) and len(rows) > 0:
-                        from backend.db import auto_ingest_scraper_pipeline
-                        res = auto_ingest_scraper_pipeline(req_path, rows)
-                        print(f"✅ [Auto-Ingest Middleware] {len(rows)} hasil scraper dari {req_path} otomatis masuk ke Supabase: {res}")
-                except Exception as e_bg:
-                    print("⚠️ [Auto-Ingest Middleware] Info:", e_bg)
+            if total_sz <= _MAX_INGEST_BYTES and _INGEST_SLOTS.acquire(blocking=False):
+                def _bg_ingest(raw_bytes, req_path):
+                    try:
+                        payload = _app_json.loads(raw_bytes.decode("utf-8", errors="ignore"))
+                        rows = payload.get("data") or payload.get("results") or []
+                        if isinstance(rows, list) and len(rows) > 0:
+                            from backend.db import auto_ingest_scraper_pipeline
+                            res = auto_ingest_scraper_pipeline(req_path, rows)
+                            print(f"✅ [Auto-Ingest Middleware] {len(rows)} hasil scraper dari {req_path} masuk DB: {res}")
+                    except Exception as e_bg:
+                        print("⚠️ [Auto-Ingest Middleware] Info:", e_bg)
+                    finally:
+                        _INGEST_SLOTS.release()
 
-            _app_threading.Thread(target=_bg_ingest, args=(body_bytes, path), daemon=True).start()
+                _INGEST_EXECUTOR.submit(_bg_ingest, body_bytes, path)
+            else:
+                print(f"⚠️ [Auto-Ingest Middleware] Antrean penuh / payload terlalu besar ({total_sz} B), skip {path}")
+
+            clean_headers = {
+                k: v for k, v in response.headers.items()
+                if k.lower() not in ("content-length", "content-encoding")
+            }
             return _StarletteResponse(
                 content=body_bytes,
                 status_code=response.status_code,
-                headers=dict(response.headers),
+                headers=clean_headers,
                 media_type=response.media_type
             )
         except Exception:
@@ -1617,18 +1662,29 @@ try:
 
                 response = await call_next(request)
                 if response.status_code == 200:
+                    cl = int(response.headers.get("content-length") or 0)
+                    if cl > _MAX_HTTP_CACHE_BYTES:
+                        return response
+
                     chunks = []
+                    total_sz = 0
                     async for chunk in response.body_iterator:
                         chunks.append(chunk)
+                        total_sz += len(chunk)
                     body_bytes = b"".join(chunks)
+                    del chunks
+
                     media_type = response.media_type or response.headers.get("content-type", "application/json")
-                    _ddc_perf.HTTP_CACHE.set(cache_key, body_bytes, media_type, ttl)
                     new_headers = {
                         k: v for k, v in response.headers.items()
                         if k.lower() not in ("content-length", "content-encoding")
                     }
-                    new_headers["X-Cache"] = "MISS"
-                    new_headers["Cache-Control"] = f"public, max-age={ttl}"
+                    if total_sz <= _MAX_HTTP_CACHE_BYTES:
+                        _ddc_perf.HTTP_CACHE.set(cache_key, body_bytes, media_type, ttl)
+                        new_headers["X-Cache"] = "MISS"
+                        new_headers["Cache-Control"] = f"public, max-age={ttl}"
+                    else:
+                        new_headers["X-Cache"] = "SKIP-LARGE"
                     return _PerfResponse(
                         content=body_bytes,
                         status_code=response.status_code,

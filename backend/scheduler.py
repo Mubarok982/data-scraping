@@ -370,12 +370,38 @@ def get_next_run_wib():
     return None
 
 
+_SCHED_LOCK_FH = None
+
+def _acquire_scheduler_process_lock() -> bool:
+    global _SCHED_LOCK_FH
+    try:
+        import fcntl
+        fh = open("/tmp/ddc_scheduler_singleton.lock", "w")
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _SCHED_LOCK_FH = fh
+        return True
+    except BlockingIOError:
+        return False
+    except Exception:
+        return True
+
+
 def start_scheduler():
     global _scheduler
     if _scheduler and _scheduler.running:
         return _scheduler
+    if not _acquire_scheduler_process_lock():
+        print("ℹ️ [SCHEDULER] Worker lain sudah memegang lock scheduler, skip duplikasi.")
+        return None
 
-    _scheduler = BackgroundScheduler(timezone=WIB)
+    _scheduler = BackgroundScheduler(
+        timezone=WIB,
+        job_defaults={
+            "coalesce": True,
+            "max_instances": 1,
+            "misfire_grace_time": 300,
+        },
+    )
     trigger = CronTrigger(hour="0,8,16", minute=0, second=0, timezone=WIB)
     _scheduler.add_job(
         run_real_batch_worker,
@@ -383,8 +409,9 @@ def start_scheduler():
         id="ddc_cron_8h",
         name="Scraper 1000 Rows Every 8 Hours (08:00, 16:00, 00:00 WIB)",
         replace_existing=True,
+        max_instances=1,
         kwargs={"trigger_source": "apscheduler_cron_8h"},
-        misfire_grace_time=3600,
+        misfire_grace_time=300,
         coalesce=True
     )
     _scheduler.start()
@@ -620,7 +647,9 @@ def run_real_batch_worker(*args, **kwargs):
 
 
 def trigger_turbo_cron_async():
-    t = _threading.Thread(target=run_real_batch_worker, daemon=True)
+    if "_BATCH_LOCK" in globals() and _BATCH_LOCK.locked():
+        return {"status": "already_running", "message": "Batch worker sedang berjalan, tidak membuat thread baru"}
+    t = _threading.Thread(target=run_real_batch_worker, daemon=True, name="ddc-manual-batch")
     t.start()
     return {"status": "started", "message": "Real batch 1.012 rows started in background"}
 

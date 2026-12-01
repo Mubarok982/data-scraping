@@ -78,7 +78,7 @@
         <div class="space-y-1">
             <div class="px-1.5 pb-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[var(--bb-text-dim)]">Data &amp; Arsip</div>
             <a href="/dashboard/supabase" data-ddc-tab="supabase" onclick="return ddcGoPage('supabase', event)" class="ddc-sb-item">
-                <span class="truncate">Database Kantor</span>
+                <span class="truncate">Data Warehouse</span>
                 <span class="text-[9px] text-[var(--bb-green)]">F2</span>
             </a>
             <a href="/dashboard/bank" data-ddc-tab="bank" onclick="return ddcGoPage('bank', event)" class="ddc-sb-item">
@@ -149,7 +149,7 @@
 
             <span class="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--bb-green)]/40 bg-[var(--bb-green-soft)] text-[var(--bb-green)] font-mono text-[10px]">
                 <span class="w-1.5 h-1.5 rounded-full bg-[var(--bb-green)]"></span>
-                KANTOR:LIVE
+                WAREHOUSE:LIVE
             </span>
             <span class="hidden lg:inline font-mono text-[10px] text-[var(--bb-text-muted)]">
                 API:<span id="bb-api-latency" class="text-[var(--bb-cyan)]">--ms</span>
@@ -253,7 +253,7 @@
         <div class="flex items-center gap-2 min-w-0">
             <span class="px-1.5 py-0.5 bg-[var(--bb-amber-soft)] border border-[var(--bb-amber)] text-[var(--bb-amber)] font-mono text-[10px] font-bold">ACTIVE_VIEW</span>
             <h1 id="ddc-page-title" class="font-mono text-xs sm:text-sm font-bold text-[var(--bb-text)] tracking-tight truncate uppercase">
-                Database Kantor (ELT)
+                Data Warehouse (ELT)
             </h1>
             <span class="hidden md:inline text-[var(--bb-text-dim)]">|</span>
             <p id="ddc-page-desc" class="hidden md:inline font-mono text-[11px] text-[var(--bb-text-muted)] truncate">
@@ -343,6 +343,7 @@
                             <option value="facebook">social.posts (Facebook)</option>
                             <option value="tiktok">social.posts (TikTok)</option>
                             <option value="twitter">social.posts (Twitter / X)</option>
+                            <option value="threads">social.posts (Threads)</option>
                             <option value="linkedin">social.accounts (LinkedIn)</option>
                         </select>
                     </div>
@@ -445,6 +446,7 @@
                             <option value="instagram">Instagram</option>
                             <option value="tiktok">TikTok</option>
                             <option value="twitter">Twitter / X</option>
+                            <option value="threads">Threads</option>
                             <option value="linkedin">LinkedIn</option>
                             <option value="semua">Semua Kategori</option>
                         </select>
@@ -569,6 +571,7 @@
                             <option value="facebook">Facebook</option>
                             <option value="tiktok">TikTok</option>
                             <option value="twitter">Twitter / X</option>
+                            <option value="threads">Threads</option>
                             <option value="linkedin">LinkedIn (Bright Data)</option>
                         </select>
                     </div>
@@ -973,6 +976,7 @@
                     <option value="tiktok">TIKTOK</option>
                     <option value="facebook">FB</option>
                     <option value="twitter">X/TW</option>
+                    <option value="threads">THREADS</option>
                     <option value="linkedin">LINKEDIN</option>
                 </select>
                 <input id="bb-q2-input" type="text" placeholder="Filter / #tagar..."

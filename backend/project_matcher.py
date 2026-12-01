@@ -698,7 +698,16 @@ def scrape_eproc_pos(keyword: str, max_results: int = 12) -> list[dict]:
     kw_terms = [t for t in re.findall(r"[a-z0-9]{3,}", (keyword or "").lower()) if t not in {"dan", "untuk", "yang", "dari"}]
     try:
         client = primp.Client(impersonate="random", timeout=12, follow_redirects=True)
-        resp = client.get(url)
+        try:
+            resp = client.get(url)
+        finally:
+            _c_close = getattr(client, "close", None)
+            if callable(_c_close):
+                try:
+                    _c_close()
+                except Exception:
+                    pass
+            del client
         if resp.status_code != 200 or not resp.text:
             return rows
         trs = re.findall(r"<tr[^>]*>(.*?)</tr>", resp.text, re.S | re.I)
@@ -798,122 +807,131 @@ def scrape_sirup_inaproc(keyword: str, max_results: int = 40, min_pagu: int = 50
     rows = []
     seen = set()
     client = primp.Client(impersonate="random", timeout=15, follow_redirects=True)
-    headers = {
-        "X-Requested-With": "XMLHttpRequest",
-        "Accept": "application/json, text/javascript, */*; q=0.01",
-        "Referer": "https://sirup.inaproc.id/sirup/caripaketctr/index",
-    }
-
     try:
-        client.get("https://sirup.inaproc.id/sirup/caripaketctr/index")
-    except Exception:
-        return rows
+        headers = {
+            "X-Requested-With": "XMLHttpRequest",
+            "Accept": "application/json, text/javascript, */*; q=0.01",
+            "Referer": "https://sirup.inaproc.id/sirup/caripaketctr/index",
+        }
 
-    for tahun in ("2027", "2026"):
-        if len(rows) >= max_results:
-            break
-        for start_offset in (0, 100):
+        try:
+            client.get("https://sirup.inaproc.id/sirup/caripaketctr/index")
+        except Exception:
+            return rows
+
+        for tahun in ("2027", "2026"):
             if len(rows) >= max_results:
                 break
-            params = {
-                "tahunAnggaran": tahun,
-                "jenisPengadaan": "",
-                "metodePengadaan": "",
-                "minPagu": str(min_pagu) if min_pagu else "",
-                "maxPagu": "",
-                "bulan": "",
-                "lokasi": "",
-                "kldi": "",
-                "pdn": "",
-                "ukm": "",
-                "draw": "1",
-                "start": str(start_offset),
-                "length": "100",
-                "search[value]": search_term,
-                "search[regex]": "false",
-                "order[0][column]": "2",
-                "order[0][dir]": "desc",
-            }
-            for idx_c, col_name in enumerate(_SIRUP_COLUMNS):
-                params[f"columns[{idx_c}][data]"] = col_name
-                params[f"columns[{idx_c}][name]"] = ""
-                params[f"columns[{idx_c}][searchable]"] = "false" if idx_c == 0 else "true"
-                params[f"columns[{idx_c}][orderable]"] = "false" if idx_c == 0 else "true"
-                params[f"columns[{idx_c}][search][value]"] = ""
-                params[f"columns[{idx_c}][search][regex]"] = "false"
-
-            try:
-                res = client.get("https://sirup.inaproc.id/sirup/caripaketctr/search", params=params, headers=headers)
-                if res.status_code != 200 or not res.text:
-                    break
-                items = (res.json() or {}).get("data") or []
-            except Exception:
-                break
-
-            if not items:
-                break
-
-            for it in items:
-                if not isinstance(it, dict):
-                    continue
-                paket_id = it.get("id")
-                title = _clean_b2b_text(it.get("paket") or "")
-                if not title or len(title) < 8:
-                    continue
-                if _NON_SW_PROCUREMENT_RE.search(title) or _SAAS_LICENSE_NOISE_RE.search(title):
-                    continue
-
-                pagu_val = it.get("pagu") or 0
-                try:
-                    if min_pagu and float(pagu_val) < min_pagu:
-                        continue
-                except Exception:
-                    pass
-
-                kldi = _clean_b2b_text(it.get("kldi") or "Instansi Pemerintah RI")
-                satker = _clean_b2b_text(it.get("satuanKerja") or "")
-                lokasi = _clean_b2b_text(it.get("lokasi") or "Indonesia")
-                metode = _clean_b2b_text(it.get("metode") or "")
-                jenis = _clean_b2b_text(it.get("jenisPengadaan") or "")
-                pemilihan = _clean_b2b_text(it.get("pemilihan") or f"TA {tahun}")
-                budget = _format_rupiah_short(pagu_val)
-                detail_url = (
-                    f"https://sirup.inaproc.id/sirup/rup/detailPaketPenyedia2020?idPaket={paket_id}"
-                    if paket_id else "https://sirup.inaproc.id/sirup/caripaketctr/index"
-                )
-
-                desc = (
-                    f"Instansi: {kldi}"
-                    + (f" ({satker})" if satker else "")
-                    + f" | Pagu: {budget} | Metode: {metode} | Jenis: {jenis} | Jadwal Pemilihan: {pemilihan} | Lokasi: {lokasi} | RUP SIRUP INAPROC TA {tahun}"
-                )
-                fit = _score_b2b_fit(title, desc, is_official_tender=True)
-                if fit.get("confidence_score", 0) < 60:
-                    continue
-
-                key = str(paket_id) if paket_id else title.lower()
-                if key in seen:
-                    continue
-                seen.add(key)
-
-                rows.append({
-                    "platform": "b2b_indonesia",
-                    "source_platform": f"SIRUP INAPROC (RUP TA {tahun})",
-                    "title": title,
-                    "company": kldi,
-                    "budget": budget,
-                    "skills": keyword,
-                    "region_indonesia": True,
-                    **fit,
-                    "content": desc[:450],
-                    "published_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-                    "url": detail_url,
-                })
+            for start_offset in (0, 100):
                 if len(rows) >= max_results:
                     break
+                params = {
+                    "tahunAnggaran": tahun,
+                    "jenisPengadaan": "",
+                    "metodePengadaan": "",
+                    "minPagu": str(min_pagu) if min_pagu else "",
+                    "maxPagu": "",
+                    "bulan": "",
+                    "lokasi": "",
+                    "kldi": "",
+                    "pdn": "",
+                    "ukm": "",
+                    "draw": "1",
+                    "start": str(start_offset),
+                    "length": "100",
+                    "search[value]": search_term,
+                    "search[regex]": "false",
+                    "order[0][column]": "2",
+                    "order[0][dir]": "desc",
+                }
+                for idx_c, col_name in enumerate(_SIRUP_COLUMNS):
+                    params[f"columns[{idx_c}][data]"] = col_name
+                    params[f"columns[{idx_c}][name]"] = ""
+                    params[f"columns[{idx_c}][searchable]"] = "false" if idx_c == 0 else "true"
+                    params[f"columns[{idx_c}][orderable]"] = "false" if idx_c == 0 else "true"
+                    params[f"columns[{idx_c}][search][value]"] = ""
+                    params[f"columns[{idx_c}][search][regex]"] = "false"
 
-    rows.sort(key=lambda r: (r.get("confidence_score") or 0), reverse=True)
-    return rows[:max_results]
+                try:
+                    res = client.get("https://sirup.inaproc.id/sirup/caripaketctr/search", params=params, headers=headers)
+                    if res.status_code != 200 or not res.text:
+                        break
+                    items = (res.json() or {}).get("data") or []
+                except Exception:
+                    break
+
+                if not items:
+                    break
+
+                for it in items:
+                    if not isinstance(it, dict):
+                        continue
+                    paket_id = it.get("id")
+                    title = _clean_b2b_text(it.get("paket") or "")
+                    if not title or len(title) < 8:
+                        continue
+                    if _NON_SW_PROCUREMENT_RE.search(title) or _SAAS_LICENSE_NOISE_RE.search(title):
+                        continue
+
+                    pagu_val = it.get("pagu") or 0
+                    try:
+                        if min_pagu and float(pagu_val) < min_pagu:
+                            continue
+                    except Exception:
+                        pass
+
+                    kldi = _clean_b2b_text(it.get("kldi") or "Instansi Pemerintah RI")
+                    satker = _clean_b2b_text(it.get("satuanKerja") or "")
+                    lokasi = _clean_b2b_text(it.get("lokasi") or "Indonesia")
+                    metode = _clean_b2b_text(it.get("metode") or "")
+                    jenis = _clean_b2b_text(it.get("jenisPengadaan") or "")
+                    pemilihan = _clean_b2b_text(it.get("pemilihan") or f"TA {tahun}")
+                    budget = _format_rupiah_short(pagu_val)
+                    detail_url = (
+                        f"https://sirup.inaproc.id/sirup/rup/detailPaketPenyedia2020?idPaket={paket_id}"
+                        if paket_id else "https://sirup.inaproc.id/sirup/caripaketctr/index"
+                    )
+
+                    desc = (
+                        f"Instansi: {kldi}"
+                        + (f" ({satker})" if satker else "")
+                        + f" | Pagu: {budget} | Metode: {metode} | Jenis: {jenis} | Jadwal Pemilihan: {pemilihan} | Lokasi: {lokasi} | RUP SIRUP INAPROC TA {tahun}"
+                    )
+                    fit = _score_b2b_fit(title, desc, is_official_tender=True)
+                    if fit.get("confidence_score", 0) < 60:
+                        continue
+
+                    key = str(paket_id) if paket_id else title.lower()
+                    if key in seen:
+                        continue
+                    seen.add(key)
+
+                    rows.append({
+                        "platform": "b2b_indonesia",
+                        "source_platform": f"SIRUP INAPROC (RUP TA {tahun})",
+                        "title": title,
+                        "company": kldi,
+                        "budget": budget,
+                        "skills": keyword,
+                        "region_indonesia": True,
+                        **fit,
+                        "content": desc[:450],
+                        "published_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                        "url": detail_url,
+                    })
+                    if len(rows) >= max_results:
+                        break
+
+        rows.sort(key=lambda r: (r.get("confidence_score") or 0), reverse=True)
+        return rows[:max_results]
+    finally:
+        _c_close = getattr(client, 'close', None)
+        if callable(_c_close):
+            try:
+                _c_close()
+            except Exception:
+                pass
+        del client
 
 
 def run_project_hunter(

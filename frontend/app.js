@@ -422,7 +422,7 @@ let currentTab = 'supabase';
 
             const runBtn = document.getElementById('btn-run');
             if (runBtn) {
-                if (tab === 'supabase') runBtn.innerText = "EXECUTE KANTOR QUERY <GO>";
+                if (tab === 'supabase') runBtn.innerText = "EXECUTE WAREHOUSE QUERY <GO>";
                 else if (tab === 'bank') runBtn.innerText = "FILTER CSV VAULT <GO>";
                 else if (tab === 'project') runBtn.innerText = "🎯 HUNT PROJECT & SCORE <GO>";
                 else runBtn.innerText = "▶ RUN SCRAPER & SAVE DB <GO>";
@@ -1339,7 +1339,7 @@ let currentTab = 'supabase';
                 if (srcMode === 'scrape') {
                     pool = Array.isArray(window.__LAST_SOSMED_ROWS) ? [...window.__LAST_SOSMED_ROWS] : [];
                 } else if (srcMode === 'db_all_sosmed') {
-                    const platforms = ['instagram', 'facebook', 'tiktok', 'twitter', 'linkedin'];
+                    const platforms = ['instagram', 'facebook', 'tiktok', 'twitter', 'threads', 'linkedin'];
                     await Promise.all(platforms.map(async (p) => {
                         if (forceFetch || !DOMAIN_ROWS_CACHE[p]) {
                             const res = await fetch(`/api/v1/warehouse/records?category=${encodeURIComponent(p)}&limit=200`);
@@ -1734,7 +1734,7 @@ let currentTab = 'supabase';
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    if (currentTab === 'supabase') btn.innerText = "EXECUTE KANTOR QUERY <GO>";
+                    if (currentTab === 'supabase') btn.innerText = "EXECUTE WAREHOUSE QUERY <GO>";
                     else if (currentTab === 'bank') btn.innerText = "FILTER CSV VAULT <GO>";
                     else if (currentTab === 'project') btn.innerText = "🎯 HUNT PROJECT & SCORE <GO>";
                     else btn.innerText = "▶ RUN SCRAPER & SAVE DB <GO>";
@@ -1904,8 +1904,8 @@ let currentTab = 'supabase';
             executeAction(false);
             populateFileDropdown();
             setInterval(() => {
-                if (!_cronActiveManual) refreshTelemetry();
-            }, 60000);
+                if (!document.hidden && !_cronActiveManual) refreshTelemetry();
+            }, 120000);
         });
 
 // === REALTIME SCRAPER PROGRESS MODULE ===
@@ -2440,7 +2440,7 @@ window.addEventListener('DOMContentLoaded', () => {
         /^\/dashboard\/project\/?$/i.test(window.location.pathname || "");
 
     const PAGE_META = {
-        supabase: { title: "Database Kantor (ELT)", desc: "Monitoring data warehouse live, analitik global, dan jadwal cron 8 jam." },
+        supabase: { title: "Data Warehouse (ELT)", desc: "Monitoring data warehouse live, analitik global, dan jadwal cron 8 jam." },
         bank:     { title: "Bank Data (Arsip CSV)", desc: "Eksplorasi arsip CSV terstandarisasi dan grafik reaktif per kategori." },
         keyword:  { title: "1. Keyword & Trend", desc: "Ekstraksi kata kunci terkait dan tren pencarian Google Trends." },
         berita:   { title: "2. Portal Berita", desc: "Penarikan artikel portal berita otomatis (NewsData, Diffbot, Kombine)." },
@@ -3348,7 +3348,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (isAnalyticsStandalone()) {
             if (typeof window.bbLoadAnalyticsPage === "function") {
                 window.bbLoadAnalyticsPage();
-                setInterval(window.bbLoadAnalyticsPage, 30000);
+                setInterval(() => { if (!document.hidden) window.bbLoadAnalyticsPage(); }, 120000);
             }
             if (typeof window.bbInitTerminalEngine === "function") {
                 window.bbInitTerminalEngine();
@@ -4337,7 +4337,7 @@ window.addEventListener('DOMContentLoaded', () => {
         tickClockAndCron();
         setInterval(tickClockAndCron, 1000);
         setTimeout(bbRefreshTicker, 800);
-        setInterval(bbRefreshTicker, 60000);
+        setInterval(() => { if (!document.hidden) bbRefreshTicker(); }, 180000);
 
         const cmdInput = document.getElementById("bb-cmd-input");
         const acBox = document.getElementById("bb-cmd-ac");
