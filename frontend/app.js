@@ -4926,7 +4926,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 }
             } catch (_) {}
             try {
-                const r2 = await fetch("/api/v1/project/records?limit=1");
+                const r2 = await fetch("/api/v1/project/records?limit=500");
                 if (r2.ok) {
                     const d2 = await r2.json();
                     el.textContent = String(d2?.total ?? (Array.isArray(d2?.data) ? d2.data.length : 0));

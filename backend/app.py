@@ -1503,6 +1503,39 @@ def _ensure_scheduler_on_startup():
 def _inject_project_count_to_status(payload: dict) -> dict:
     if not isinstance(payload, dict):
         return payload
+    p_cnt = 0
+    try:
+        from backend.db import get_conn, put_conn
+        conn = get_conn()
+        try:
+            with conn.cursor() as cur:
+                try:
+                    cur.execute("SELECT COUNT(*) FROM jobs.project_opportunities")
+                    p_cnt = int((cur.fetchone() or [0])[0] or 0)
+                except Exception:
+                    conn.rollback()
+                    cur.execute("SELECT COUNT(*) FROM scraper.raw_data WHERE LOWER(COALESCE(category, '')) = 'project'")
+                    p_cnt = int((cur.fetchone() or [0])[0] or 0)
+        finally:
+            try:
+                put_conn(conn)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+    if p_cnt <= 0:
+        try:
+            res = load_all_project_records(limit=1000)
+            if isinstance(res, dict):
+                p_cnt = int(res.get("total") or len(res.get("data") or []))
+        except Exception:
+            pass
+
+    for k in ("warehouse", "supabase_warehouse"):
+        if isinstance(payload.get(k), dict) and isinstance(payload[k].get("counts"), dict):
+            payload[k]["counts"]["project_opportunities"] = p_cnt
+    return payload
     try:
         from backend.db import get_conn
         conn = get_conn()
