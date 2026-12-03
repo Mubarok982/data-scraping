@@ -1499,14 +1499,36 @@ def _ensure_scheduler_on_startup():
 
 
 @app.get("/api/v1/scheduler/status", tags=["4. Cron Scheduler & Supabase"])
+
+def _inject_project_count_to_status(payload: dict) -> dict:
+    if not isinstance(payload, dict):
+        return payload
+    try:
+        from backend.db import get_conn
+        conn = get_conn()
+        try:
+            with conn.cursor() as cur:
+                try:
+                    cur.execute("SELECT COUNT(*) FROM jobs.project_opportunities")
+                    p_cnt = int((cur.fetchone() or [0])[0] or 0)
+                except Exception:
+                    conn.rollback()
+                    cur.execute("SELECT COUNT(*) FROM scraper.raw_data WHERE LOWER(COALESCE(category, '')) = 'project'")
+                    p_cnt = int((cur.fetchone() or [0])[0] or 0)
+        finally:
+            conn.close()
+        for k in ("warehouse", "supabase_warehouse"):
+            if isinstance(payload.get(k), dict) and isinstance(payload[k].get("counts"), dict):
+                payload[k]["counts"]["project_opportunities"] = p_cnt
+    except Exception:
+        pass
+    return payload
+
+
 def api_scheduler_status():
     stats = get_warehouse_summary_stats()
-    return {
-        "status": "success",
-        "scheduler": get_scheduler_status(),
-        "warehouse": stats,
-        "supabase_warehouse": stats
-    }
+    return _inject_project_count_to_status({"status": "success", "scheduler": get_scheduler_status(), "warehouse": stats, "supabase_warehouse": stats
+    })
 
 
 @app.post("/api/v1/scheduler/run-now", tags=["4. Cron Scheduler & Supabase"])

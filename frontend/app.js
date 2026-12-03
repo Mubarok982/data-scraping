@@ -4907,3 +4907,44 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 })();
+
+
+    // Sinkronkan kartu KPI ke-5 (PROJECT_HUNTER) di Data Warehouse
+    (function bindProjectKpiSync() {
+        async function syncProjectHunterKpi() {
+            const el = document.getElementById("kpi-project-hunter");
+            if (!el) return;
+            try {
+                const res = await fetch("/api/v1/scheduler/status");
+                if (res.ok) {
+                    const data = await res.json();
+                    const cnt = data?.warehouse?.counts?.project_opportunities ?? data?.supabase_warehouse?.counts?.project_opportunities;
+                    if (typeof cnt === "number" && cnt > 0) {
+                        el.textContent = String(cnt);
+                        return;
+                    }
+                }
+            } catch (_) {}
+            try {
+                const r2 = await fetch("/api/v1/project/records?limit=1");
+                if (r2.ok) {
+                    const d2 = await r2.json();
+                    el.textContent = String(d2?.total ?? (Array.isArray(d2?.data) ? d2.data.length : 0));
+                }
+            } catch (_) {}
+        }
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", syncProjectHunterKpi);
+        } else {
+            syncProjectHunterKpi();
+        }
+        const _origRefreshTel = window.refreshTelemetry;
+        if (typeof _origRefreshTel === "function" && !_origRefreshTel.__hasProjKpi) {
+            window.refreshTelemetry = async function (...args) {
+                const out = await _origRefreshTel.apply(this, args);
+                syncProjectHunterKpi();
+                return out;
+            };
+            window.refreshTelemetry.__hasProjKpi = true;
+        }
+    })();
