@@ -446,9 +446,211 @@ def scrape_hiring_signals_indonesia(keyword: str = "software engineer") -> list[
     return items
 
 
+
+
+# ==============================================================================
+# PRIORITY PROJECT COLLECTOR: LINKEDIN & THREADS (LIVE + WAREHOUSE/CSV)
+# ==============================================================================
+_PRIORITY_VENDOR_INTENT_RE = re.compile(
+    r"\b(cari\s+vendor|butuh\s+vendor|rekomendasi\s+vendor|software\s+house|"
+    r"jasa\s+pembuatan|bikin\s+(?:aplikasi|web|website|sistem|erp|crm)|"
+    r"buat\s+(?:aplikasi|web|website|sistem)|develop\s+(?:aplikasi|web|website|system|app)|"
+    r"it\s+outsourcing|dedicated\s+(?:team|developer)|staff\s+augmentation|"
+    r"open\s+project|project\s+freelance|butuh\s+(?:developer|programmer|tim\s+it)|"
+    r"looking\s+for\s+(?:vendor|agency|software\s+house|developer|dev\s+team)|"
+    r"need\s+(?:a\s+)?(?:developer|software\s+house|vendor|agency)|rfp|tender\s+swasta)\b",
+    re.I,
+)
+
+_JOB_SEEKER_NOISE_RE = re.compile(
+    r"\b(open\s+to\s+work|#opentowork|looking\s+for\s+a\s+job|sedang\s+mencari\s+kerja|"
+    r"fresh\s+graduate|curriculum\s+vitae|lamaran\s+kerja|loker\s+magang|internship)\b",
+    re.I,
+)
+
+
+def _is_priority_social_lead(text: str) -> bool:
+    t = _clean_text(text)
+    if len(t) < 18:
+        return False
+    if _JOB_SEEKER_NOISE_RE.search(t):
+        return False
+    has_vendor_intent = bool(_PRIORITY_VENDOR_INTENT_RE.search(t))
+    has_it_topic = bool(_IT_ALLOW_RE.search(t))
+    return has_vendor_intent and has_it_topic
+
+
+def _build_priority_social_item(
+    platform_name: str,
+    author: str,
+    text: str,
+    url: str,
+    keyword: str,
+    published_at: str = "",
+) -> dict:
+    clean_body = _clean_text(text)
+    title_snippet = clean_body[:140] + ("..." if len(clean_body) > 140 else "")
+    is_threads = "threads" in platform_name.lower()
+    src_label = "Threads (Priority Lead)" if is_threads else "LinkedIn (Priority Lead)"
+    item = _make_item(
+        source_platform=src_label,
+        signal_type="PRIORITY SOCIAL",
+        source_wave="Priority (LinkedIn & Threads)",
+        title=f"[Priority {('Threads' if is_threads else 'LinkedIn')}] {title_snippet}",
+        company=author or ("Threads Author" if is_threads else "LinkedIn Author"),
+        url=url,
+        budget="Direct Client / Negosiasi",
+        package_stage="Direct Outreach / DM",
+        stage_status="open",
+        skills=keyword,
+        desc=clean_body[:450],
+        published_at=published_at,
+        is_official=True,
+    )
+    item["is_priority"] = True
+    item["priority_tier"] = "PRIORITY"
+    if int(item.get("confidence_score") or 0) < 88:
+        item["confidence_score"] = 88
+    item["confidence_status"] = "fix bisa masuk"
+    item["fit_reason"] = (
+        f"⭐ Priority Lead dari {('Threads' if is_threads else 'LinkedIn')}: "
+        "terdeteksi kebutuhan vendor/pengembangan IT langsung dari decision maker."
+    )
+    return item
+
+
+def harvest_warehouse_linkedin_threads(limit_per_source: int = 120) -> list[dict]:
+    """Ambil postingan pencarian proyek/vendor dari arsip LinkedIn & Threads di DB/CSV."""
+    items: list[dict] = []
+    seen_urls: set[str] = set()
+    raw_candidates: list[tuple[str, dict]] = []
+
+    # 1. Tarik dari database (scraper.raw_data) jika tersedia
+    try:
+        from backend.db import fetch_warehouse_records
+        for cat in ("linkedin", "threads"):
+            res = fetch_warehouse_records(category=cat, search_query="", limit=limit_per_source)
+            rows = res.get("data") if isinstance(res, dict) else (res if isinstance(res, list) else [])
+            for r in rows or []:
+                if isinstance(r, dict):
+                    raw_candidates.append((cat, r))
+    except Exception:
+        pass
+
+    # 2. Tarik dari file CSV lokal output_csv/*linkedin*.csv & *threads*.csv
+    try:
+        import csv
+        from pathlib import Path as _P
+        out_dir = _P(__file__).resolve().parent.parent / "output_csv"
+        if out_dir.exists():
+            for csv_file in sorted(out_dir.glob("*.csv"), reverse=True):
+                fname_l = csv_file.name.lower()
+                cat = "linkedin" if "linkedin" in fname_l else ("threads" if "threads" in fname_l else "")
+                if not cat:
+                    continue
+                with csv_file.open("r", encoding="utf-8", errors="ignore") as f:
+                    reader = csv.DictReader(f)
+                    for idx, row in enumerate(reader):
+                        if idx >= limit_per_source:
+                            break
+                        raw_candidates.append((cat, dict(row)))
+    except Exception:
+        pass
+
+    for cat, r in raw_candidates:
+        payload = r.get("payload") if isinstance(r.get("payload"), dict) else r
+        text = " ".join([
+            str(payload.get("title") or ""),
+            str(payload.get("text") or payload.get("caption") or payload.get("content") or payload.get("description") or ""),
+        ]).strip()
+        url = str(payload.get("url") or payload.get("post_url") or payload.get("link") or "").strip()
+        if not url.startswith(("http://", "https://")):
+            continue
+        u_low = url.lower()
+        if any(skip in u_low for skip in ("/in/", "/company/", "/jobs/view/")):
+            # Untuk LinkedIn, prioritaskan post organik (/posts/, /feed/update/) daripada profil
+            if "linkedin.com" in u_low and not any(ok in u_low for ok in ("/posts/", "/feed/update/", "/pulse/")):
+                continue
+        if u_low in seen_urls:
+            continue
+        if not _is_priority_social_lead(text):
+            continue
+        seen_urls.add(u_low)
+        author = _clean_text(
+            payload.get("author") or payload.get("username") or payload.get("ownerUsername")
+            or payload.get("channel") or ("Threads User" if cat == "threads" else "LinkedIn User")
+        )
+        pub = str(payload.get("published_at") or payload.get("created_at") or payload.get("timestamp") or "")[:19]
+        items.append(_build_priority_social_item(cat, author, text, url, "priority social", pub))
+        if len(items) >= 40:
+            break
+
+    return items
+
+
+def scrape_priority_linkedin_threads(keyword: str = "software") -> list[dict]:
+    """Gabungkan Priority Project dari arsip LinkedIn/Threads + pencarian web publik terbaru."""
+    results = harvest_warehouse_linkedin_threads(limit_per_source=120)
+    seen = {str(x.get("url") or "").strip().lower() for x in results if x.get("url")}
+
+    kw_clean = _clean_text(keyword or "aplikasi")
+    queries = [
+        ("linkedin", f'site:linkedin.com/posts ("cari vendor" OR "software house" OR "jasa pembuatan") {kw_clean}'),
+        ("linkedin", f'site:linkedin.com/feed/update ("cari vendor" OR "butuh vendor" OR "bikin aplikasi") {kw_clean}'),
+        ("threads", f'site:threads.net ("cari vendor" OR "software house" OR "bikin aplikasi" OR "bikin website") {kw_clean}'),
+        ("threads", f'site:threads.com ("cari vendor" OR "jasa pembuatan" OR "bikin aplikasi") {kw_clean}'),
+    ]
+
+    def _search_ddg(pf: str, q_str: str) -> list[dict]:
+        found: list[dict] = []
+        resp = _http_get("https://html.duckduckgo.com/html/", timeout=8, params={"q": q_str})
+        if not resp:
+            return found
+        for m in re.finditer(
+            r'<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>(.*?)</a>.*?'
+            r'(?:<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</a>|<div[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</div>)',
+            resp.text,
+            re.S | re.I,
+        ):
+            raw_href = _html.unescape(m.group(1))
+            if "uddg=" in raw_href:
+                from urllib.parse import parse_qs, urlparse, unquote
+                qs = parse_qs(urlparse(raw_href).query)
+                raw_href = unquote(qs.get("uddg", [raw_href])[0])
+            if not raw_href.startswith(("http://", "https://")):
+                continue
+            if pf == "linkedin" and "linkedin.com" not in raw_href.lower():
+                continue
+            if pf == "threads" and not any(d in raw_href.lower() for d in ("threads.net", "threads.com")):
+                continue
+            title_txt = _clean_text(m.group(2))
+            snip_txt = _clean_text(m.group(3) or m.group(4) or "")
+            combined = f"{title_txt} — {snip_txt}".strip(" —")
+            if not _is_priority_social_lead(combined):
+                continue
+            found.append(_build_priority_social_item(pf, f"{pf.title()} Post", combined, raw_href, kw_clean))
+            if len(found) >= 5:
+                break
+        return found
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for fut in as_completed([ex.submit(_search_ddg, pf, q) for pf, q in queries]):
+            try:
+                for it in fut.result() or []:
+                    u_k = str(it.get("url") or "").strip().lower()
+                    if u_k and u_k not in seen:
+                        seen.add(u_k)
+                        results.append(it)
+            except Exception:
+                pass
+
+    return results
+
+
 def collect_all_wave_sources(keyword: str = "software") -> list[dict]:
     """Jalankan seluruh kolektor Wave 1, Wave 2, dan Wave 3 secara paralel."""
     tasks = [
+        lambda: scrape_priority_linkedin_threads(keyword),
         lambda: scrape_wave1_b2g_bumn(keyword),
         lambda: scrape_world_bank_indonesia(keyword),
         lambda: scrape_adb_indonesia(keyword),
@@ -464,4 +666,5 @@ def collect_all_wave_sources(keyword: str = "software") -> list[dict]:
                 merged.extend(fut.result() or [])
             except Exception:
                 pass
+    merged.sort(key=lambda x: (0 if x.get("is_priority") else 1, -int(x.get("confidence_score") or 0)))
     return merged

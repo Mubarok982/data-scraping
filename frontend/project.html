@@ -351,6 +351,7 @@
                             <label for="proj-filter-signal" class="bb-label">Jenis Sinyal Peluang</label>
                             <select id="proj-filter-signal" onchange="ddcApplyProjectAll()" class="ddc-field">
                                 <option value="">-- Semua Jenis Sinyal --</option>
+                                <option value="priority social">⭐ [PRIORITY SOCIAL] LinkedIn &amp; Threads</option>
                                 <option value="direct tender">🎯 [DIRECT TENDER] Tender Resmi</option>
                                 <option value="pre-sales / rup">📋 [PRE-SALES / RUP] Rencana Anggaran</option>
                                 <option value="aggregator">🔎 [AGGREGATOR] TenderSPSE / IndoTender</option>
@@ -363,6 +364,10 @@
                             <label for="proj-filter-source" class="bb-label">Filter Sumber Portal</label>
                             <select id="proj-filter-source" onchange="ddcApplyProjectAll()" class="ddc-field">
                                 <option value="">-- Semua Sumber --</option>
+                                <optgroup label="⭐ Priority Leads (Sosmed)">
+                                    <option value="linkedin (priority">LinkedIn (Priority Lead)</option>
+                                    <option value="threads (priority">Threads (Priority Lead)</option>
+                                </optgroup>
                                 <optgroup label="Wave 1: Pemerintah &amp; BUMN">
                                     <option value="spse">SPSE INAPROC (61 Portal)</option>
                                     <option value="sirup">SiRUP INAPROC (RUP)</option>
@@ -516,6 +521,7 @@
                 </div>
 
                 <div class="flex items-center gap-1.5">
+                    <button type="button" id="btn-priority-only" onclick="window.ddcTogglePriorityOnly && window.ddcTogglePriorityOnly()" class="bb-btn !py-0.5 !px-2 !text-[10px] border border-amber-500 text-amber-300 hover:bg-amber-950/60">⭐ PRIORITY ONLY</button>
                     <button type="button" onclick="document.getElementById('project-guide-modal')?.classList.remove('hidden')" class="bb-btn !py-0.5 !px-2 !text-[10px] border border-[var(--bb-cyan)] text-[var(--bb-cyan)] hover:bg-[var(--bb-panel-hover)]">? PANDUAN KONTAK &amp; INAPROC</button>
                     <a id="btn-download" href="#" class="hidden bb-btn bb-btn-green !py-0.5 !px-2 !text-[10px]">↓ CSV</a>
                     <button type="button" onclick="bbToggleMaximize(this)" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[⛶]</button>
@@ -712,7 +718,7 @@
     </div>
 </div>
 
-<script src="/app.js?v=20261201_wave123"></script>
+<script src="/app.js?v=20261203_priority_social"></script>
 
 <!-- Modal Pop-Up Petunjuk Kontak & Eksekusi INAPROC -->
 <div id="project-guide-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">

@@ -1875,6 +1875,9 @@ def _normalize_project_row(raw: dict) -> dict | None:
         out["package_stage"] = _st_info["package_stage"]
         out["stage_status"] = _st_info["stage_status"]
         out["signal_type"] = classify_signal_type(_merged_for_meta)
+        out["is_priority"] = bool(_merged_for_meta.get("is_priority") or out["signal_type"] == "PRIORITY SOCIAL")
+        if out["is_priority"]:
+            out["priority_tier"] = "PRIORITY"
     except Exception:
         out.setdefault("contact", out.get("company") or out.get("source_platform") or "-")
         out.setdefault("contact_type", "portal")

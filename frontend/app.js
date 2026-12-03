@@ -2930,6 +2930,7 @@ window.addEventListener('DOMContentLoaded', () => {
             list = list.filter((r) => Object.values(r || {}).join(" ").toLowerCase().includes(term));
         }
 
+        list.sort((a, b) => ((b?.is_priority || String(b?.signal_type || "").toUpperCase() === "PRIORITY SOCIAL") ? 1 : 0) - ((a?.is_priority || String(a?.signal_type || "").toUpperCase() === "PRIORITY SOCIAL") ? 1 : 0));
         const slice = list.slice(0, 200);
         window.__BB_RAW_TABLE_ROWS = list;
         window.__BB_CURRENT_ROWS = slice;
@@ -2972,14 +2973,20 @@ window.addEventListener('DOMContentLoaded', () => {
 
             const title = escHtml(r.title || "(Tanpa Judul)");
             const url = r.url && /^https?:\/\//i.test(String(r.url)) ? String(r.url) : "";
+            const isPrio = Boolean(r.is_priority) || String(r.signal_type || "").toUpperCase() === "PRIORITY SOCIAL";
+            const prioBadge = isPrio
+                ? `<span class="inline-block mr-1.5 px-1.5 py-0.2 text-[9px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-500">⭐ PRIORITY</span>`
+                : "";
             const titleHtml = url
-                ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:underline">${title}</a>`
-                : `<span class="font-semibold text-[var(--bb-text)]">${title}</span>`;
+                ? `${prioBadge}<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:underline">${title}</a>`
+                : `${prioBadge}<span class="font-semibold text-[var(--bb-text)]">${title}</span>`;
 
             const reason = r.fit_reason ? `<div class="text-[10px] text-[var(--bb-text-muted)] mt-0.5 line-clamp-1">${escHtml(r.fit_reason)}</div>` : "";
             const src = escHtml(r.source_platform || r.platform || "-");
             const sigType = String(r.signal_type || "DIRECT TENDER").toUpperCase();
-            const sigCls = sigType === "DIRECT TENDER"
+            const sigCls = sigType === "PRIORITY SOCIAL"
+                ? "bg-amber-950/90 text-amber-300 border-amber-500 font-bold"
+                : sigType === "DIRECT TENDER"
                 ? "bg-emerald-950/80 text-emerald-300 border-emerald-800"
                 : sigType === "PRE-SALES / RUP"
                 ? "bg-sky-950/80 text-sky-300 border-sky-800"
@@ -3015,7 +3022,7 @@ window.addEventListener('DOMContentLoaded', () => {
             const dt = dtMatch ? dtMatch[0] : "-";
 
             return `
-                <tr data-row-idx="${idx}" onclick="if(!event.target.closest('a') && window.bbSelectTableRow) window.bbSelectTableRow(${idx}, true)">
+                <tr data-row-idx="${idx}" class="${isPrio ? 'border-l-2 border-l-amber-400 bg-amber-950/10' : ''}" onclick="if(!event.target.closest('a') && window.bbSelectTableRow) window.bbSelectTableRow(${idx}, true)">
                     <td class="max-w-[280px]">${titleHtml}${reason}</td>
                     <td class="whitespace-nowrap"><div>${src}</div>${sigBadgeHtml}</td>
                     <td class="whitespace-nowrap">${stageHtml}</td>
@@ -3347,6 +3354,19 @@ window.addEventListener('DOMContentLoaded', () => {
         if (el) el.value = val || "";
         renderAllProjectVisuals();
     };
+    
+    window.ddcTogglePriorityOnly = function () {
+        const sel = document.getElementById("proj-filter-signal");
+        const btn = document.getElementById("btn-priority-only");
+        if (!sel) return;
+        const active = sel.value === "priority social";
+        sel.value = active ? "" : "priority social";
+        if (btn) {
+            btn.classList.toggle("bg-amber-900/70", !active);
+        }
+        renderAllProjectVisuals();
+    };
+
     window.ddcResetProjectFilters = function () {
         ["proj-filter-conf", "proj-filter-source", "proj-filter-service"].forEach((id) => {
             const el = document.getElementById(id);

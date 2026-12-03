@@ -142,6 +142,8 @@ def classify_signal_type(row: dict) -> str:
     if not isinstance(row, dict):
         return "DIRECT TENDER"
     explicit = str(row.get("signal_type") or "").strip().upper()
+    if row.get("is_priority") or explicit == "PRIORITY SOCIAL":
+        return "PRIORITY SOCIAL"
     if explicit in {
         "DIRECT TENDER", "PRE-SALES / RUP", "AGGREGATOR",
         "MARKETPLACE", "HIRING SIGNAL", "MARKET INTEL"
@@ -155,6 +157,8 @@ def classify_signal_type(row: dict) -> str:
         str(row.get("url") or ""),
     ]).lower()
 
+    if any(k in blob for k in ("threads (priority", "linkedin (priority", "threads.net", "threads.com", "linkedin.com/posts", "linkedin.com/feed/update")):
+        return "PRIORITY SOCIAL"
     if "sirup" in blob or "rencana umum pengadaan" in blob:
         return "PRE-SALES / RUP"
     if any(k in blob for k in ("tenderspse", "indotender", "agregator", "aggregator")):
