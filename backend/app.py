@@ -1498,8 +1498,6 @@ def _ensure_scheduler_on_startup():
     start_scheduler()
 
 
-@app.get("/api/v1/scheduler/status", tags=["4. Cron Scheduler & Supabase"])
-
 def _inject_project_count_to_status(payload: dict) -> dict:
     if not isinstance(payload, dict):
         return payload
@@ -1556,6 +1554,10 @@ def _inject_project_count_to_status(payload: dict) -> dict:
     except Exception:
         pass
     return payload
+
+
+@app.get("/api/v1/scheduler/status", tags=["4. Cron Scheduler & Supabase"])
+
 
 
 def api_scheduler_status():
