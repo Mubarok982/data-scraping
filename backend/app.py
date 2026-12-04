@@ -1927,12 +1927,12 @@ def _normalize_project_row(raw: dict) -> dict | None:
         out["contact"] = _c_info["contact"]
         out["contact_type"] = _c_info["contact_type"]
         out["contact_url"] = _c_info["contact_url"]
-        from backend.open_api import classify_signal_type
+        from backend.open_api import classify_signal_type, compute_is_priority
         _st_info = classify_project_stage(_merged_for_meta)
         out["package_stage"] = _st_info["package_stage"]
         out["stage_status"] = _st_info["stage_status"]
         out["signal_type"] = classify_signal_type(_merged_for_meta)
-        out["is_priority"] = bool(_merged_for_meta.get("is_priority") or out["signal_type"] == "PRIORITY SOCIAL")
+        out["is_priority"] = compute_is_priority({**_merged_for_meta, **out})
         if out["is_priority"]:
             out["priority_tier"] = "PRIORITY"
     except Exception:
@@ -1979,14 +1979,29 @@ def load_all_project_records(limit: int = 5000, force: bool = False) -> dict:
                         """
                         SELECT payload, collected_at, data_type
                         FROM scraper.raw_data
-                        WHERE data_type IN ('job_search', 'project_hunter', '/api/v1/project/search')
+                        WHERE data_type IN (
+                            'job_search', 'project_hunter', '/api/v1/project/search',
+                            'social', 'social_media', '/api/v1/social/search'
+                        )
                         ORDER BY collected_at DESC NULLS LAST
                         LIMIT %s
                         """,
                         (limit,)
                     )
+                    from backend.sales_radar_sources import _is_priority_social_lead
                     for r in cur.fetchall():
-                        row_dict = dict(r) if isinstance(r, dict) else {"payload": r[0], "collected_at": r[1]}
+                        if isinstance(r, dict):
+                            row_dict = dict(r)
+                            dt = str(r.get("data_type") or "")
+                        else:
+                            row_dict = {"payload": r[0], "collected_at": r[1]}
+                            dt = str(r[2] or "")
+                        if dt in {"social", "social_media", "/api/v1/social/search"}:
+                            blob_txt = str(row_dict.get("payload") or "")
+                            if not _is_priority_social_lead(blob_txt):
+                                continue
+                            row_dict["signal_type"] = "PRIORITY SOCIAL"
+                            row_dict["is_priority"] = True
                         if _add_row(row_dict):
                             db_rows_read += 1
             finally:

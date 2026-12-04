@@ -172,6 +172,31 @@ def classify_signal_type(row: dict) -> str:
     return "DIRECT TENDER"
 
 
+
+
+def compute_is_priority(row: dict) -> bool:
+    """Tentukan apakah peluang masuk jalur cepat (Priority) untuk BD/Sales."""
+    if not isinstance(row, dict):
+        return False
+    if row.get("is_priority") is True:
+        return True
+    sig = classify_signal_type(row)
+    if sig == "PRIORITY SOCIAL":
+        return True
+    try:
+        score = int(float(row.get("confidence_score") or row.get("fit_score") or 0))
+    except Exception:
+        score = 0
+    stage_info = classify_project_stage(row)
+    stage_st = str(row.get("stage_status") or stage_info.get("stage_status") or "").lower()
+    if score >= 80 and stage_st == "open":
+        return True
+    contact_type = str(row.get("contact_type") or "").lower()
+    if score >= 70 and contact_type in {"email", "whatsapp", "phone"}:
+        return True
+    return False
+
+
 def classify_project_stage(row: dict) -> dict:
     """Deteksi status & label tahap paket pengadaan (open / planned / closed / info)."""
     if not isinstance(row, dict):

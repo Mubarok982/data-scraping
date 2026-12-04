@@ -2883,15 +2883,52 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function filterProjectRows(rows) {
         const confF = (document.getElementById("proj-filter-conf")?.value || "").trim().toLowerCase();
+        const sigF = (document.getElementById("proj-filter-signal")?.value || "").trim().toLowerCase();
+        const portalF = (document.getElementById("proj-filter-portal")?.value || "").trim().toLowerCase();
+        const stageF = (document.getElementById("proj-filter-stage")?.value || "").trim().toLowerCase();
         const srcF = (document.getElementById("proj-filter-source")?.value || "").trim().toLowerCase();
         const svcF = (document.getElementById("proj-filter-service")?.value || "").trim().toLowerCase();
+        const prioOnly = Boolean(window.__DDC_PRIORITY_ONLY);
+
+        const isRowPriority = (r) => {
+            const sig = String(r.signal_type || "").toUpperCase();
+            const sc = Number(r.confidence_score ?? r.fit_score ?? 0);
+            const stg = String(r.stage_status || "").toLowerCase();
+            const ctype = String(r.contact_type || "").toLowerCase();
+            return (
+                Boolean(r.is_priority) ||
+                sig === "PRIORITY SOCIAL" ||
+                (sc >= 80 && stg === "open") ||
+                (sc >= 70 && ["email", "whatsapp", "phone"].includes(ctype))
+            );
+        };
 
         return (rows || []).filter((r) => {
             if (!r || typeof r !== "object") return false;
+            if (prioOnly && !isRowPriority(r)) return false;
+            if (sigF) {
+                const sig = String(r.signal_type || "").trim().toLowerCase();
+                if (sigF === "priority") {
+                    if (!isRowPriority(r)) return false;
+                } else if (sigF === "priority social") {
+                    const isSoc = sig === "priority social" || /linkedin|threads/.test(String(r.source_platform || r.url || "").toLowerCase());
+                    if (!isSoc) return false;
+                } else if (!sig.includes(sigF)) {
+                    return false;
+                }
+            }
             if (confF) {
                 const st = String(r.confidence_status || "").toLowerCase();
                 const norm = normalizeStatusKey(r);
                 if (!st.includes(confF) && norm !== confF) return false;
+            }
+            if (portalF) {
+                const pBlob = `${r.source_platform || ""} ${r.platform || ""} ${r.url || ""}`.toLowerCase();
+                if (!pBlob.includes(portalF)) return false;
+            }
+            if (stageF) {
+                const stg = `${r.stage_status || ""} ${r.package_stage || ""}`.toLowerCase();
+                if (!stg.includes(stageF)) return false;
             }
             if (srcF) {
                 const src = String(r.source_platform || r.platform || r.source || "").toLowerCase();
@@ -3358,17 +3395,23 @@ window.addEventListener('DOMContentLoaded', () => {
     window.ddcTogglePriorityOnly = function () {
         const sel = document.getElementById("proj-filter-signal");
         const btn = document.getElementById("btn-priority-only");
-        if (!sel) return;
-        const active = sel.value === "priority social";
-        sel.value = active ? "" : "priority social";
+        const nextState = !Boolean(window.__DDC_PRIORITY_ONLY);
+        window.__DDC_PRIORITY_ONLY = nextState;
+        if (sel) {
+            sel.value = nextState ? "priority" : "";
+        }
         if (btn) {
-            btn.classList.toggle("bg-amber-900/70", !active);
+            btn.classList.toggle("bg-amber-900/70", nextState);
+            btn.classList.toggle("border-amber-400", nextState);
         }
         renderAllProjectVisuals();
     };
 
     window.ddcResetProjectFilters = function () {
-        ["proj-filter-conf", "proj-filter-source", "proj-filter-service"].forEach((id) => {
+        window.__DDC_PRIORITY_ONLY = false;
+        const btn = document.getElementById("btn-priority-only");
+        if (btn) btn.classList.remove("bg-amber-900/70", "border-amber-400");
+        ["proj-filter-conf", "proj-filter-signal", "proj-filter-portal", "proj-filter-stage", "proj-filter-source", "proj-filter-service"].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.value = "";
         });
