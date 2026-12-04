@@ -61,11 +61,14 @@ BRIGHTDATA_TOKEN = clean_env("BRIGHTDATA_TOKEN") or clean_env("BRIGHTDATA_API_KE
 LINKEDIN_COLLECTOR_ID = clean_env("LINKEDIN_COLLECTOR_ID", "gd_l1viktl72bvl7bjuj0")
 
 BASE_OUTPUT_DIR = os.path.join(ROOT_DIR, "output_csv")
+PERSISTENT_DATA_DIR = os.path.join(ROOT_DIR, "data")
+PERSISTENT_PROJECT_DIR = os.path.join(PERSISTENT_DATA_DIR, "project_archive") if os.path.isdir(PERSISTENT_DATA_DIR) else os.path.join(BASE_OUTPUT_DIR, "project_archive")
 SCRAPERS_ARCHIVE_DIR = os.path.join(ROOT_DIR, "scrapers")
 LEGACY_COBA_DIR = os.path.join(ROOT_DIR, "coba")
 FRONTEND_HTML_PATH = os.path.join(ROOT_DIR, "frontend", "index.html")
 
 os.makedirs(BASE_OUTPUT_DIR, exist_ok=True)
+os.makedirs(PERSISTENT_PROJECT_DIR, exist_ok=True)
 
 DEFAULT_HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -1248,17 +1251,28 @@ def scrape_threads(req: ThreadsRequest):
             pass
 
     if not rows:
-        snippets = harvest_search_snippets(f"{kw} site:threads.net", max_items=target_limit)
-        if not snippets:
-            snippets = [
-                {
-                    "url": f"https://www.threads.net/search?q={urllib.parse.quote(kw)}",
-                    "title": it["title"],
-                    "snippet": it["description"],
-                    "date": it["pubDate"],
-                }
-                for it in fetch_rss_news_items(kw, max_items=target_limit)
-            ]
+        try:
+            from backend.sales_radar_sources import _primp_search_social_posts
+            prio_threads = _primp_search_social_posts("threads", f"site:threads.net {kw}", max_items=target_limit)
+            for pt in prio_threads:
+                rows.append({
+                    "Tool": "Primp-Search",
+                    "Platform": "Threads",
+                    "Tanggal": pt.get("published_at") or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "Username": pt.get("company") or "@threads_user",
+                    "Link": pt.get("url") or "",
+                    "Teks": pt.get("content") or pt.get("title") or "",
+                    "Likes": 0,
+                    "Komen": 0,
+                    "Share": 0,
+                })
+        except Exception:
+            pass
+    if not rows:
+        snippets = [
+            s for s in harvest_search_snippets(f"site:threads.net {kw}", max_items=target_limit)
+            if any(d in str(s.get("url") or "").lower() for d in ("threads.net", "threads.com"))
+        ]
 
         for s in snippets[:target_limit]:
             target_url = s["url"]
@@ -1481,9 +1495,34 @@ def scrape_project_hunter_service(req: ProjectHunterRequest):
 
     ts_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     safe_kw = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(req.keyword or "project"))[:30]
-    csv_path = os.path.join(BASE_OUTPUT_DIR, f"project_hunter_{safe_kw}_{ts_str}.csv")
+    fname_csv = f"project_hunter_{safe_kw}_{ts_str}.csv"
+    csv_path = os.path.join(BASE_OUTPUT_DIR, fname_csv)
     if proj_rows:
-        pd.DataFrame(proj_rows).to_csv(csv_path, index=False, encoding="utf-8-sig")
+        df_proj = pd.DataFrame(proj_rows)
+        df_proj.to_csv(csv_path, index=False, encoding="utf-8-sig")
+        try:
+            df_proj.to_csv(os.path.join(PERSISTENT_PROJECT_DIR, fname_csv), index=False, encoding="utf-8-sig")
+        except Exception:
+            pass
+        try:
+            import hashlib as _ph_hl
+            from backend.db import auto_ingest_to_supabase
+            raw_proj_items = []
+            for idx_p, r_p in enumerate(proj_rows):
+                u_p = str(r_p.get("url") or r_p.get("title") or idx_p)
+                h_p = _ph_hl.md5(f"ph_{ts_str}_{idx_p}_{u_p}".encode("utf-8", errors="ignore")).hexdigest()[:14]
+                raw_proj_items.append({
+                    "external_id": f"ph_{h_p}",
+                    "data_type": "project_hunter",
+                    "payload": r_p,
+                    "payload_hash": f"phh_{h_p}",
+                    "processing_status": "processed",
+                })
+            if raw_proj_items:
+                auto_ingest_to_supabase("scraper", "raw_data", raw_proj_items)
+        except Exception:
+            pass
+        _invalidate_project_records_cache()
 
     summary = {
         "fix_bisa_masuk": sum(1 for r in proj_rows if r.get("confidence_status") == "Fix Bisa Masuk"),
@@ -2007,10 +2046,11 @@ def load_all_project_records(limit: int = 5000, force: bool = False) -> dict:
                         """
                         SELECT payload, collected_at, data_type
                         FROM scraper.raw_data
-                        WHERE data_type IN (
-                            'job_search', 'project_hunter', '/api/v1/project/search',
+                        WHERE LOWER(COALESCE(data_type, '')) IN (
+                            'job_search', 'project_hunter', 'project', '/api/v1/project/search',
                             'social_post', 'social', 'social_media', '/api/v1/social/search'
                         )
+                        OR LOWER(COALESCE(category, '')) = 'project' 
                         ORDER BY collected_at DESC NULLS LAST
                         LIMIT %s
                         """,
@@ -2043,6 +2083,8 @@ def load_all_project_records(limit: int = 5000, force: bool = False) -> dict:
         os.path.join(BASE_OUTPUT_DIR, "cron_job_search_*.csv"),
         os.path.join(BASE_OUTPUT_DIR, "**", "project_hunter_*.csv"),
         os.path.join(BASE_OUTPUT_DIR, "**", "cron_job_search_*.csv"),
+        os.path.join(PERSISTENT_PROJECT_DIR, "project_hunter_*.csv"),
+        os.path.join(PERSISTENT_PROJECT_DIR, "cron_job_search_*.csv"),
     ]
     csv_paths = []
     for pat in patterns:

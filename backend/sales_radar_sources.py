@@ -525,15 +525,16 @@ def harvest_warehouse_linkedin_threads(limit_per_source: int = 120) -> list[dict
     seen_urls: set[str] = set()
     raw_candidates: list[tuple[str, dict]] = []
 
-    # 1. Tarik dari database (scraper.raw_data) jika tersedia
+    # 1. Tarik dari database (social.posts & social.accounts) lewat query_warehouse_records
     try:
-        from backend.db import fetch_warehouse_records
-        for cat in ("linkedin", "threads"):
-            res = fetch_warehouse_records(category=cat, search_query="", limit=limit_per_source)
-            rows = res.get("data") if isinstance(res, dict) else (res if isinstance(res, list) else [])
-            for r in rows or []:
+        from backend.db import query_warehouse_records
+        for cat in ("threads", "linkedin", "sosmed"):
+            rows = query_warehouse_records(category=cat, search_query="", limit=limit_per_source) or []
+            for r in rows:
                 if isinstance(r, dict):
-                    raw_candidates.append((cat, r))
+                    pf_hint = str(r.get("platform") or cat).lower()
+                    inferred = "linkedin" if "linkedin" in pf_hint else ("threads" if "threads" in pf_hint else cat)
+                    raw_candidates.append((inferred, r))
     except Exception:
         pass
 
@@ -560,15 +561,32 @@ def harvest_warehouse_linkedin_threads(limit_per_source: int = 120) -> list[dict
     for cat, r in raw_candidates:
         payload = r.get("payload") if isinstance(r.get("payload"), dict) else r
         text = " ".join([
-            str(payload.get("title") or ""),
-            str(payload.get("text") or payload.get("caption") or payload.get("content") or payload.get("description") or ""),
+            str(payload.get("title") or payload.get("judul") or ""),
+            str(
+                payload.get("text")
+                or payload.get("teks")
+                or payload.get("caption")
+                or payload.get("content")
+                or payload.get("description")
+                or payload.get("Pekerjaan_Saat_Ini")
+                or ""
+            ),
         ]).strip()
-        url = str(payload.get("url") or payload.get("post_url") or payload.get("link") or "").strip()
+        url = str(
+            payload.get("url")
+            or payload.get("post_url")
+            or payload.get("link")
+            or payload.get("Link")
+            or payload.get("Link_Profil")
+            or ""
+        ).strip()
         if not url.startswith(("http://", "https://")):
             continue
         u_low = url.lower()
+        # Abaikan artikel Google News RSS dari fallback lama
+        if "news.google.com" in u_low:
+            continue
         if any(skip in u_low for skip in ("/in/", "/company/", "/jobs/view/")):
-            # Untuk LinkedIn, prioritaskan post organik (/posts/, /feed/update/) daripada profil
             if "linkedin.com" in u_low and not any(ok in u_low for ok in ("/posts/", "/feed/update/", "/pulse/")):
                 continue
         if u_low in seen_urls:
@@ -577,15 +595,141 @@ def harvest_warehouse_linkedin_threads(limit_per_source: int = 120) -> list[dict
             continue
         seen_urls.add(u_low)
         author = _clean_text(
-            payload.get("author") or payload.get("username") or payload.get("ownerUsername")
-            or payload.get("channel") or ("Threads User" if cat == "threads" else "LinkedIn User")
+            payload.get("author")
+            or payload.get("username")
+            or payload.get("Username")
+            or payload.get("Nama")
+            or payload.get("ownerUsername")
+            or ("Threads User" if cat == "threads" else "LinkedIn User")
         )
-        pub = str(payload.get("published_at") or payload.get("created_at") or payload.get("timestamp") or "")[:19]
+        pub = str(
+            payload.get("published_at")
+            or payload.get("tanggal")
+            or payload.get("Tanggal")
+            or payload.get("created_at")
+            or ""
+        )[:19]
         items.append(_build_priority_social_item(cat, author, text, url, "priority social", pub))
         if len(items) >= 40:
             break
 
     return items
+
+
+def _primp_search_social_posts(platform: str, query_str: str, max_items: int = 8) -> list[dict]:
+    """Cari postingan publik LinkedIn/Threads memakai primp multi-engine (Brave, Bing HTML, Yahoo, DDG)."""
+    import base64
+    from urllib.parse import parse_qs, quote_plus, unquote, urlparse
+    from lxml import html as lxml_html
+
+    q_enc = quote_plus(query_str)
+    endpoints = [
+        f"https://search.brave.com/search?q={q_enc}&country=id",
+        f"https://www.bing.com/search?q={q_enc}&cc=ID&setlang=id-ID",
+        f"https://id.search.yahoo.com/search?p={q_enc}",
+        f"https://html.duckduckgo.com/html/?q={q_enc}&kl=id-id",
+    ]
+
+    client = None
+    try:
+        import primp
+        try:
+            client = primp.Client(
+                impersonate="chrome_131",
+                verify=False,
+                timeout=14,
+                follow_redirects=True,
+                headers={"Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8"},
+            )
+        except Exception:
+            client = primp.Client(verify=False, timeout=14, follow_redirects=True)
+    except Exception:
+        client = None
+
+    found: list[dict] = []
+    seen_urls: set[str] = set()
+
+    for ep in endpoints:
+        if len(found) >= max_items:
+            break
+        raw_html = ""
+        try:
+            if client is not None:
+                resp = client.get(ep)
+                if getattr(resp, "status_code", 0) == 200:
+                    raw_html = resp.text or ""
+            else:
+                r_req = _http_get(ep, timeout=10)
+                if r_req is not None:
+                    raw_html = r_req.text or ""
+        except Exception:
+            continue
+
+        if not raw_html:
+            continue
+
+        try:
+            tree = lxml_html.fromstring(raw_html)
+            for a_el in tree.xpath("//a[@href]"):
+                href = (a_el.get("href") or "").strip()
+                if not href or href.startswith(("#", "javascript:")):
+                    continue
+                decoded = unquote(href)
+                if "uddg=" in decoded:
+                    qs = parse_qs(urlparse(decoded).query)
+                    decoded = unquote(qs.get("uddg", [decoded])[0])
+                elif "u=a1" in decoded:
+                    for b64 in re.findall(r"u=a1([a-zA-Z0-9_-]+)", decoded):
+                        try:
+                            pad = b64 + "=" * (-len(b64) % 4)
+                            decoded = base64.urlsafe_b64decode(pad).decode("utf-8", errors="ignore")
+                            break
+                        except Exception:
+                            pass
+                elif "RU=" in decoded:
+                    m_ru = re.search(r"RU=([^/]+)", decoded)
+                    if m_ru:
+                        decoded = unquote(m_ru.group(1))
+
+                if not decoded.startswith(("http://", "https://")):
+                    continue
+                u_low = decoded.lower()
+                if platform == "linkedin":
+                    if "linkedin.com" not in u_low or not any(p in u_low for p in ("/posts/", "/feed/update/", "/pulse/")):
+                        continue
+                else:
+                    if not any(d in u_low for d in ("threads.net", "threads.com")):
+                        continue
+                    if "/search" in u_low:
+                        continue
+
+                if u_low in seen_urls:
+                    continue
+
+                title_txt = _clean_text(" ".join(a_el.xpath(".//text()")))
+                parent_txt = _clean_text(" ".join(a_el.xpath("./ancestor::*[self::li or self::div or self::article][1]//text()")))[:320]
+                combined = parent_txt if len(parent_txt) > len(title_txt) + 15 else title_txt
+                if len(combined) < 20:
+                    continue
+                if not _is_priority_social_lead(combined):
+                    continue
+
+                seen_urls.add(u_low)
+                found.append(_build_priority_social_item(platform, f"{platform.title()} Post", combined, decoded, query_str))
+                if len(found) >= max_items:
+                    break
+        except Exception:
+            continue
+
+    if client is not None:
+        try:
+            close_fn = getattr(client, "close", None)
+            if callable(close_fn):
+                close_fn()
+        except Exception:
+            pass
+
+    return found
 
 
 def scrape_priority_linkedin_threads(keyword: str = "software") -> list[dict]:
@@ -595,46 +739,16 @@ def scrape_priority_linkedin_threads(keyword: str = "software") -> list[dict]:
 
     kw_clean = _clean_text(keyword or "aplikasi")
     queries = [
-        ("linkedin", f'site:linkedin.com/posts ("cari vendor" OR "software house" OR "jasa pembuatan") {kw_clean}'),
-        ("linkedin", f'site:linkedin.com/feed/update ("cari vendor" OR "butuh vendor" OR "bikin aplikasi") {kw_clean}'),
-        ("threads", f'site:threads.net ("cari vendor" OR "software house" OR "bikin aplikasi" OR "bikin website") {kw_clean}'),
-        ("threads", f'site:threads.com ("cari vendor" OR "jasa pembuatan" OR "bikin aplikasi") {kw_clean}'),
+        ("linkedin", f"site:linkedin.com/posts cari vendor {kw_clean}"),
+        ("linkedin", "site:linkedin.com/posts butuh software house aplikasi"),
+        ("linkedin", "site:linkedin.com/feed/update cari vendor aplikasi"),
+        ("threads", f"site:threads.net cari vendor {kw_clean}"),
+        ("threads", "site:threads.net butuh software house bikin aplikasi"),
+        ("threads", "site:threads.com jasa pembuatan website aplikasi"),
     ]
 
-    def _search_ddg(pf: str, q_str: str) -> list[dict]:
-        found: list[dict] = []
-        resp = _http_get("https://html.duckduckgo.com/html/", timeout=8, params={"q": q_str})
-        if not resp:
-            return found
-        for m in re.finditer(
-            r'<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>(.*?)</a>.*?'
-            r'(?:<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</a>|<div[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</div>)',
-            resp.text,
-            re.S | re.I,
-        ):
-            raw_href = _html.unescape(m.group(1))
-            if "uddg=" in raw_href:
-                from urllib.parse import parse_qs, urlparse, unquote
-                qs = parse_qs(urlparse(raw_href).query)
-                raw_href = unquote(qs.get("uddg", [raw_href])[0])
-            if not raw_href.startswith(("http://", "https://")):
-                continue
-            if pf == "linkedin" and "linkedin.com" not in raw_href.lower():
-                continue
-            if pf == "threads" and not any(d in raw_href.lower() for d in ("threads.net", "threads.com")):
-                continue
-            title_txt = _clean_text(m.group(2))
-            snip_txt = _clean_text(m.group(3) or m.group(4) or "")
-            combined = f"{title_txt} — {snip_txt}".strip(" —")
-            if not _is_priority_social_lead(combined):
-                continue
-            found.append(_build_priority_social_item(pf, f"{pf.title()} Post", combined, raw_href, kw_clean))
-            if len(found) >= 5:
-                break
-        return found
-
     with ThreadPoolExecutor(max_workers=4) as ex:
-        for fut in as_completed([ex.submit(_search_ddg, pf, q) for pf, q in queries]):
+        for fut in as_completed([ex.submit(_primp_search_social_posts, pf, q, 6) for pf, q in queries]):
             try:
                 for it in fut.result() or []:
                     u_k = str(it.get("url") or "").strip().lower()
