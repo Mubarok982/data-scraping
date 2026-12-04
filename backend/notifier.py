@@ -4,7 +4,7 @@ import urllib.request
 import urllib.error
 from datetime import datetime, timezone, timedelta
 
-DASHBOARD_URL = os.getenv("DASHBOARD_URL", "http://192.168.2.112:7860")
+DASHBOARD_URL = os.getenv("DASHBOARD_URL", "https://warehouse.geekgarden.my.id")
 DEFAULT_CHATTIME_URL = (
     "https://chattime.geekgarden.my.id/api/webhooks/"
     "50deafeb-3b2b-4643-b32e-f18aec60c013/"
@@ -56,10 +56,10 @@ def _post_json(url: str, payload: dict):
 
 def build_cron_json_payload(waktu_wib: str, details: dict) -> dict:
     details = details if isinstance(details, dict) else {}
-    kw = int(details.get("keyword", 300) or 0)
-    tr = int(details.get("trending", 300) or 0)
-    br = int(details.get("berita", 200) or 0)
-    sm = int(details.get("sosmed", 212) or 0)
+    kw = int(details.get("keyword", 0) or 0)
+    tr = int(details.get("trending", 0) or 0)
+    br = int(details.get("berita", 0) or 0)
+    sm = int(details.get("sosmed", 0) or 0)
     js = int(details.get("job_search", 0) or 0)
     js_meta = details.get("job_search_summary") if isinstance(details.get("job_search_summary"), dict) else {}
 

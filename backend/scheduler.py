@@ -306,7 +306,8 @@ def run_batch_1000_rows(trigger_source: str = "cron_8h") -> dict:
                 "csv_file": js_res.get("csv", "")
             }
         })
-        send_telegram_notif(_last_run_info)
+        if trigger_source != "apscheduler_cron_8h" or os.getenv("ENABLE_INTERNAL_CRON_NOTIF", "false").lower() == "true":
+            send_telegram_notif(_last_run_info)
         return _last_run_info
     except Exception as e:
         _last_run_info.update({

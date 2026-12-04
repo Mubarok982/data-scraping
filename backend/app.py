@@ -657,13 +657,13 @@ class LinkedInRequest(BaseModel):
     keyword: str = "Backend Developer"
     region_indonesia: bool = True
     max_results: int = Field(default=5, ge=1)
+    search_mode: str = "profile"
+    project_sources: str = "all"
 
 
 # =====================================================================
 # 1. ENDPOINT KEYWORD & TRENDING
 # =====================================================================
-    search_mode: str = "profile"
-    project_sources: str = "all"
 
 def harvest_expanded_suggestions(base_query: str, geo: str, max_target: int) -> list[str]:
     target_cap = min(max_target, 300)
@@ -1346,8 +1346,27 @@ def _extract_single_linkedin_brightdata(url_target: str) -> Optional[dict]:
 @app.post("/api/v1/sosmed/linkedin", tags=["3. Social Media"])
 def scrape_linkedin_service(req: LinkedInRequest):
     target_limit = min(req.max_results, 50)
-    # === LINKEDIN PROJECT HUNTER + GEEKGARDEN CONFIDENCE ===
-    if getattr(req, "search_mode", "profile") == "project":
+    mode_l = str(getattr(req, "search_mode", "profile") or "profile").strip().lower()
+    # === LINKEDIN POST / PROJECT HUNTER + GEEKGARDEN CONFIDENCE ===
+    if mode_l in ("project", "post"):
+        from backend.sales_radar_sources import scrape_priority_linkedin_threads
+        from backend.project_matcher import run_project_hunter
+        proj_rows = scrape_priority_linkedin_threads(keyword=req.keyword)
+        if mode_l == "project" and len(proj_rows) < target_limit:
+            extra_rows = run_project_hunter(
+                keyword=req.keyword,
+                sources=getattr(req, "project_sources", "all"),
+                region_indonesia=req.region_indonesia,
+                max_results=target_limit,
+                harvest_fn=globals().get("harvest_search_snippets"),
+            )
+            seen_u = {str(x.get("url") or "").strip().lower() for x in proj_rows}
+            for er in extra_rows:
+                eu = str(er.get("url") or "").strip().lower()
+                if eu and eu not in seen_u:
+                    seen_u.add(eu)
+                    proj_rows.append(er)
+        proj_rows = proj_rows[:target_limit]
         from backend.project_matcher import run_project_hunter
         proj_rows = run_project_hunter(
             keyword=req.keyword,
@@ -1417,6 +1436,12 @@ def scrape_linkedin_service(req: LinkedInRequest):
                         "Link_Profil": it["url"]
                     })
 
+    if not rows:
+        try:
+            from backend.sales_radar_sources import scrape_priority_linkedin_threads
+            rows = scrape_priority_linkedin_threads(keyword=req.keyword)[:target_limit]
+        except Exception:
+            rows = []
     if not rows:
         rows = get_bank_data_fallback("linkedin", req.keyword, target_limit)
 
@@ -1984,7 +2009,7 @@ def load_all_project_records(limit: int = 5000, force: bool = False) -> dict:
                         FROM scraper.raw_data
                         WHERE data_type IN (
                             'job_search', 'project_hunter', '/api/v1/project/search',
-                            'social', 'social_media', '/api/v1/social/search'
+                            'social_post', 'social', 'social_media', '/api/v1/social/search'
                         )
                         ORDER BY collected_at DESC NULLS LAST
                         LIMIT %s
@@ -1999,7 +2024,7 @@ def load_all_project_records(limit: int = 5000, force: bool = False) -> dict:
                         else:
                             row_dict = {"payload": r[0], "collected_at": r[1]}
                             dt = str(r[2] or "")
-                        if dt in {"social", "social_media", "/api/v1/social/search"}:
+                        if dt in {"social_post", "social", "social_media", "/api/v1/social/search"}:
                             blob_txt = str(row_dict.get("payload") or "")
                             if not _is_priority_social_lead(blob_txt):
                                 continue
@@ -2032,6 +2057,14 @@ def load_all_project_records(limit: int = 5000, force: bool = False) -> dict:
                 _add_row(rec)
         except Exception:
             continue
+
+    # C. Tarik Priority Leads dari LinkedIn & Threads (DB + CSV sosmed)
+    try:
+        from backend.sales_radar_sources import harvest_warehouse_linkedin_threads
+        for soc_lead in harvest_warehouse_linkedin_threads(limit_per_source=150):
+            _add_row(soc_lead)
+    except Exception:
+        pass
 
     merged.sort(key=lambda x: (str(x.get("published_at") or ""), int(x.get("confidence_score") or 0)), reverse=True)
     final_rows = merged[:limit]
