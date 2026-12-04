@@ -3009,13 +3009,31 @@ window.addEventListener('DOMContentLoaded', () => {
                 : "bg-rose-950/90 text-rose-300 border-rose-700";
 
             const title = escHtml(r.title || "(Tanpa Judul)");
-            const url = r.url && /^https?:\/\//i.test(String(r.url)) ? String(r.url) : "";
+            const rawUrl = r.url && /^https?:\/\//i.test(String(r.url)) ? String(r.url).trim() : "";
+            const isDocLink = /\.(?:pdf|docx?|xlsx?|zip|rar)(?:[?#].*)?$/i.test(rawUrl) || /\/(?:storage|lampiran|dokumen|download|file|attachment)\//i.test(rawUrl);
+            const docUrl = String(r.doc_url || (isDocLink ? rawUrl : "")).trim();
+            let portalUrl = String(r.portal_url || (!isDocLink ? rawUrl : "")).trim();
+            if (!portalUrl && rawUrl) {
+                try { portalUrl = new URL(rawUrl).origin + "/"; } catch (_e) { portalUrl = rawUrl; }
+            }
+            const primaryHref = portalUrl || rawUrl;
             const isPrio = Boolean(r.is_priority) || String(r.signal_type || "").toUpperCase() === "PRIORITY SOCIAL";
             const prioBadge = isPrio
                 ? `<span class="inline-block mr-1.5 px-1.5 py-0.2 text-[9px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-500">⭐ PRIORITY</span>`
                 : "";
-            const titleHtml = url
-                ? `${prioBadge}<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:underline">${title}</a>`
+            const quickLinksHtml = (portalUrl || docUrl)
+                ? `<div class="mt-1 flex flex-wrap items-center gap-1 font-mono text-[9px]">${
+                    portalUrl
+                        ? `<a href="${escHtml(portalUrl)}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.2 bg-sky-950/90 text-sky-300 border border-sky-700 hover:bg-sky-900/70">🔗 Portal / Daftar ↗</a>`
+                        : ""
+                }${
+                    docUrl
+                        ? `<a href="${escHtml(docUrl)}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-0.2 bg-amber-950/80 text-amber-300 border border-amber-700 hover:bg-amber-900/70">📄 Dokumen PDF ↗</a>`
+                        : ""
+                }</div>`
+                : "";
+            const titleHtml = primaryHref
+                ? `${prioBadge}<a href="${escHtml(primaryHref)}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:underline">${title}</a>`
                 : `${prioBadge}<span class="font-semibold text-[var(--bb-text)]">${title}</span>`;
 
             const reason = r.fit_reason ? `<div class="text-[10px] text-[var(--bb-text-muted)] mt-0.5 line-clamp-1">${escHtml(r.fit_reason)}</div>` : "";
@@ -3046,7 +3064,9 @@ window.addEventListener('DOMContentLoaded', () => {
             const budget = escHtml(r.budget || "-");
             const contactRaw = String(r.contact || r.company || r.source_platform || "-").trim();
             const contactLabel = escHtml(contactRaw || "-");
-            const contactUrl = String(r.contact_url || url || "").trim();
+            const rawContactUrl = String(r.contact_url || "").trim();
+            const contactIsDoc = /\.(?:pdf|docx?|xlsx?|zip|rar)(?:[?#].*)?$/i.test(rawContactUrl) || /\/(?:storage|lampiran|dokumen|download|file|attachment)\//i.test(rawContactUrl);
+            const contactUrl = (!rawContactUrl || contactIsDoc) ? primaryHref : rawContactUrl;
             const contactType = String(r.contact_type || "").toLowerCase();
             const contactIcon = contactType === "email" ? "✉ " : contactType === "whatsapp" ? "💬 " : contactType === "phone" ? "☎ " : contactType === "telegram" ? "✈ " : "↗ ";
             const contactCls = (contactType === "email" || contactType === "whatsapp")
@@ -3060,7 +3080,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
             return `
                 <tr data-row-idx="${idx}" class="${isPrio ? 'border-l-2 border-l-amber-400 bg-amber-950/10' : ''}" onclick="if(!event.target.closest('a') && window.bbSelectTableRow) window.bbSelectTableRow(${idx}, true)">
-                    <td class="max-w-[280px]">${titleHtml}${reason}</td>
+                    <td class="max-w-[290px]">${titleHtml}${reason}${quickLinksHtml}</td>
                     <td class="whitespace-nowrap"><div>${src}</div>${sigBadgeHtml}</td>
                     <td class="whitespace-nowrap">${stageHtml}</td>
                     <td class="max-w-[180px] truncate" title="${svc}">${svc}</td>
@@ -3956,13 +3976,30 @@ window.addEventListener('DOMContentLoaded', () => {
         const headline = row.title || row.judul || row.Query || row.keyword || row.Nama || row.username || fallbackLabel;
         if (titleEl) titleEl.textContent = String(headline).slice(0, 80);
 
-        const url = row.url || row.link || row.Link || row.Link_Profil || "";
+        const rawInspUrl = String(row.url || row.link || row.Link || row.Link_Profil || "").trim();
+        const inspIsDoc = /\.(?:pdf|docx?|xlsx?|zip|rar)(?:[?#].*)?$/i.test(rawInspUrl) || /\/(?:storage|lampiran|dokumen|download|file|attachment)\//i.test(rawInspUrl);
+        const inspDocUrl = String(row.doc_url || (inspIsDoc ? rawInspUrl : "")).trim();
+        let inspPortalUrl = String(row.portal_url || (!inspIsDoc ? rawInspUrl : "")).trim();
+        if (!inspPortalUrl && rawInspUrl) {
+            try { inspPortalUrl = new URL(rawInspUrl).origin + "/"; } catch (_e) { inspPortalUrl = rawInspUrl; }
+        }
+        const url = inspPortalUrl || rawInspUrl;
         if (linkEl) {
             if (url && /^https?:\/\//i.test(String(url))) {
                 linkEl.href = String(url);
+                linkEl.textContent = inspDocUrl ? "PORTAL / DAFTAR ↗" : "OPEN URL ↗";
                 linkEl.classList.remove("hidden");
             } else {
                 linkEl.classList.add("hidden");
+            }
+        }
+        const docLinkEl = document.getElementById("bb-inspector-doc-link");
+        if (docLinkEl) {
+            if (inspDocUrl && /^https?:\/\//i.test(inspDocUrl)) {
+                docLinkEl.href = inspDocUrl;
+                docLinkEl.classList.remove("hidden");
+            } else {
+                docLinkEl.classList.add("hidden");
             }
         }
 

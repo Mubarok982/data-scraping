@@ -239,6 +239,74 @@ def classify_project_stage(row: dict) -> dict:
     return {"package_stage": "Cek Portal", "stage_status": "info"}
 
 
+
+_DOC_FILE_EXT_RE = re.compile(r"\.(?:pdf|docx?|xlsx?|zip|rar)(?:[?#].*)?$", re.I)
+_DOC_PATH_HINT_RE = re.compile(r"/(?:storage|lampiran|dokumen|download|file|attachment)/", re.I)
+
+_PORTAL_HOME_MAP = (
+    ("posindonesia", "https://eproc.posindonesia.co.id/pengumuman-lelang"),
+    ("pln", "https://eproc.pln.co.id/"),
+    ("pelindo", "https://eproc.pelindo.co.id/"),
+    ("pertamina", "https://eproc.pertamina.com/"),
+    ("inka", "https://eproc.inka.co.id/"),
+    ("ptpn", "https://ips.ptpn.co.id/"),
+    ("kbn", "https://eproc.kbn.co.id/"),
+    ("bi.go.id", "https://www.bi.go.id/id/layanan/lelang-jasa-barang/Default.aspx"),
+    ("bank indonesia", "https://www.bi.go.id/id/layanan/lelang-jasa-barang/Default.aspx"),
+    ("sirup", "https://sirup.inaproc.id/"),
+    ("projects.co.id", "https://projects.co.id/public/browse_projects/listing"),
+    ("sribu", "https://www.sribu.com/id/browse-jobs"),
+    ("fastwork", "https://fastwork.id/"),
+)
+
+
+def resolve_project_portal_links(row: dict) -> dict:
+    """Pisahkan link portal/pendaftaran project dari link lampiran dokumen (.pdf/.doc/.zip)."""
+    if not isinstance(row, dict):
+        return {"portal_url": "", "doc_url": "", "is_doc_only": False}
+
+    raw_url = str(row.get("url") or "").strip()
+    explicit_portal = str(row.get("portal_url") or row.get("register_url") or "").strip()
+    explicit_doc = str(row.get("doc_url") or "").strip()
+    src_blob = " ".join([
+        str(row.get("source_platform") or ""),
+        str(row.get("platform") or ""),
+        str(row.get("company") or ""),
+        raw_url,
+    ]).lower()
+
+    is_doc = bool(
+        raw_url
+        and (_DOC_FILE_EXT_RE.search(raw_url) or _DOC_PATH_HINT_RE.search(raw_url))
+    )
+    doc_url = explicit_doc or (raw_url if is_doc else "")
+
+    portal_url = explicit_portal
+    if not portal_url:
+        if raw_url.startswith(("http://", "https://")) and not is_doc:
+            portal_url = raw_url
+        else:
+            m_slug = _SPSE_SLUG_RE.search(raw_url)
+            if m_slug:
+                portal_url = f"https://spse.inaproc.id/{m_slug.group(1)}/lelang"
+            else:
+                for key, mapped_url in _PORTAL_HOME_MAP:
+                    if key in src_blob:
+                        portal_url = mapped_url
+                        break
+            if not portal_url and raw_url.startswith(("http://", "https://")):
+                from urllib.parse import urlparse
+                parsed = urlparse(raw_url)
+                if parsed.scheme and parsed.netloc:
+                    portal_url = f"{parsed.scheme}://{parsed.netloc}/"
+
+    return {
+        "portal_url": portal_url,
+        "doc_url": doc_url,
+        "is_doc_only": is_doc,
+    }
+
+
 def extract_project_contact(row: dict) -> dict:
     """Ekstrak kontak (Email / WA / Telp / Telegram) atau fallback instansi & portal resmi."""
     if not isinstance(row, dict):
@@ -320,10 +388,14 @@ def extract_project_contact(row: dict) -> dict:
     else:
         label = company or source or "Portal Sumber"
 
+    links_meta = resolve_project_portal_links(row)
+    target_portal = links_meta["portal_url"] or (url if url.startswith(("http://", "https://")) else "")
     return {
         "contact": label[:90],
         "contact_type": "portal",
-        "contact_url": url if url.startswith(("http://", "https://")) else "",
+        "contact_url": target_portal,
+        "portal_url": target_portal,
+        "doc_url": links_meta["doc_url"],
     }
 
 

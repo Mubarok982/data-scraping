@@ -1921,12 +1921,15 @@ def _normalize_project_row(raw: dict) -> dict | None:
     if not out["source_platform"]:
         out["source_platform"] = out["platform"] or "Project Hunter"
     try:
-        from backend.open_api import extract_project_contact, classify_project_stage
+        from backend.open_api import extract_project_contact, classify_project_stage, resolve_project_portal_links
         _merged_for_meta = {**src, **out}
+        _links_info = resolve_project_portal_links(_merged_for_meta)
         _c_info = extract_project_contact(_merged_for_meta)
         out["contact"] = _c_info["contact"]
         out["contact_type"] = _c_info["contact_type"]
         out["contact_url"] = _c_info["contact_url"]
+        out["portal_url"] = _c_info.get("portal_url") or _links_info["portal_url"]
+        out["doc_url"] = _c_info.get("doc_url") or _links_info["doc_url"]
         from backend.open_api import classify_signal_type, compute_is_priority
         _st_info = classify_project_stage(_merged_for_meta)
         out["package_stage"] = _st_info["package_stage"]
