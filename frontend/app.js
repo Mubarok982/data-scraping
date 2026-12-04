@@ -2898,7 +2898,7 @@ window.addEventListener('DOMContentLoaded', () => {
             return (
                 Boolean(r.is_priority) ||
                 sig === "PRIORITY SOCIAL" ||
-                (sc >= 80 && stg === "open") ||
+                (sc >= 80 && stg !== "closed") ||
                 (sc >= 70 && ["email", "whatsapp", "phone"].includes(ctype))
             );
         };
@@ -3079,9 +3079,22 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function renderAllProjectVisuals() {
         if (!isProjectStandalone()) return;
-        const _stgVal = (document.getElementById("proj-filter-stage")?.value || "").toLowerCase();
-        const _sigVal = (document.getElementById("proj-filter-signal")?.value || "").toLowerCase();
-        const filtered = filterProjectRows(projectRowsCache).filter((r) => (!_stgVal || String(r.stage_status || "").toLowerCase() === _stgVal) && (!_sigVal || String(r.signal_type || "").toLowerCase() === _sigVal));
+        const _sigEl = document.getElementById("proj-filter-signal");
+        const _prioBtn = document.getElementById("btn-priority-only");
+        if (_sigEl) {
+            const _curSig = (_sigEl.value || "").trim().toLowerCase();
+            if (_curSig === "priority") {
+                window.__DDC_PRIORITY_ONLY = true;
+            } else if (_curSig !== "" && window.__DDC_PRIORITY_ONLY) {
+                window.__DDC_PRIORITY_ONLY = false;
+            }
+            if (_prioBtn) {
+                const _on = Boolean(window.__DDC_PRIORITY_ONLY) || _curSig === "priority";
+                _prioBtn.classList.toggle("bg-amber-900/70", _on);
+                _prioBtn.classList.toggle("border-amber-400", _on);
+            }
+        }
+        const filtered = filterProjectRows(projectRowsCache);
         const colors = getThemeColors();
 
         // 1. Update 4 KPI
