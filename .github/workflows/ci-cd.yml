@@ -20,7 +20,7 @@ jobs:
     environment: dev
     runs-on:
       group: server local
-      labels: [self-hosted, linux, x64, fedora]
+      labels: [self-hosted, linux, x64]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,7 +40,17 @@ jobs:
           umask 077
           export INFISICAL_DISABLE_UPDATE_CHECK=true
           export INFISICAL_DOMAIN="${INFISICAL_URL%/}"
-          command -v infisical >/dev/null || { echo "ERROR: infisical CLI tidak ditemukan di runner $(hostname)"; exit 1; }
+          export PATH="$HOME/.local/bin:/usr/local/bin:/snap/bin:$PATH"
+          if ! command -v infisical >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            INF_TAR_URL=$(curl -fsSL https://api.github.com/repos/Infisical/cli/releases/latest | grep -oiE 'https://[^"]+linux_(amd64|x86_64)\.tar\.gz' | head -n 1)
+            test -n "$INF_TAR_URL" || { echo "ERROR: Gagal mengambil URL rilis Infisical CLI"; exit 1; }
+            curl -fsSL "$INF_TAR_URL" -o "$RUNNER_TEMP/infisical.tar.gz"
+            tar -xzf "$RUNNER_TEMP/infisical.tar.gz" -C "$RUNNER_TEMP/bin"
+            rm -f "$RUNNER_TEMP/infisical.tar.gz"
+            chmod +x "$RUNNER_TEMP/bin/infisical"
+            export PATH="$RUNNER_TEMP/bin:$PATH"
+          fi
           infisical export \
             --domain="$INFISICAL_DOMAIN" \
             --projectId="$INFISICAL_PROJECT_ID" \
@@ -67,7 +77,7 @@ jobs:
     needs: sonarqube
     runs-on:
       group: server local
-      labels: [self-hosted, linux, x64, fedora]
+      labels: [self-hosted, linux, x64]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -81,7 +91,7 @@ jobs:
     needs: ci
     runs-on:
       group: server local
-      labels: [self-hosted, linux, x64, fedora]
+      labels: [self-hosted, linux, x64]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -111,7 +121,17 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          command -v infisical >/dev/null || { echo "ERROR: infisical CLI tidak ditemukan di runner $(hostname)"; exit 1; }
+          export PATH="$HOME/.local/bin:/usr/local/bin:/snap/bin:$PATH"
+          if ! command -v infisical >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            INF_TAR_URL=$(curl -fsSL https://api.github.com/repos/Infisical/cli/releases/latest | grep -oiE 'https://[^"]+linux_(amd64|x86_64)\.tar\.gz' | head -n 1)
+            test -n "$INF_TAR_URL" || { echo "ERROR: Gagal mengambil URL rilis Infisical CLI"; exit 1; }
+            curl -fsSL "$INF_TAR_URL" -o "$RUNNER_TEMP/infisical.tar.gz"
+            tar -xzf "$RUNNER_TEMP/infisical.tar.gz" -C "$RUNNER_TEMP/bin"
+            rm -f "$RUNNER_TEMP/infisical.tar.gz"
+            chmod +x "$RUNNER_TEMP/bin/infisical"
+            export PATH="$RUNNER_TEMP/bin:$PATH"
+          fi
           export INFISICAL_DISABLE_UPDATE_CHECK=true
           export INFISICAL_DOMAIN="${INFISICAL_URL%/}"
           infisical export \
