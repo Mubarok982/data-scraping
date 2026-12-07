@@ -5052,26 +5052,66 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     })();
 
-// Sinkronkan kartu TOTAL_DATA (#kpi-raw) setiap kali #kpi-project-hunter ter-update
-(function bindTotalDataKpiObserver() {
-    const syncTotal = () => {
-        const num = (id) => {
+
+// Sumber tunggal PROJECT_HUNTER: samakan langsung dengan endpoint halaman Project
+(function unifyProjectHunterCardSource() {
+    const PROJECT_ENDPOINT = '/api/v1/project/records?limit=500';
+    let latestUnifiedProjectCount = null;
+
+    const applyUnifiedCounts = (count) => {
+        if (typeof count !== 'number' || !Number.isFinite(count)) return;
+        latestUnifiedProjectCount = count;
+
+        const projEl = document.getElementById('kpi-project-hunter');
+        if (projEl) projEl.innerText = count;
+
+        const parseNum = (id) => {
             const el = document.getElementById(id);
             return el ? (parseInt(String(el.innerText || el.textContent || '0').replace(/\D/g, ''), 10) || 0) : 0;
         };
-        const sum = num('kpi-news') + num('kpi-kw') + num('kpi-social') + num('kpi-project-hunter');
+        const newsVal = parseNum('kpi-news');
+        const kwVal = parseNum('kpi-kw');
+        const socialVal = parseNum('kpi-social');
         const rawEl = document.getElementById('kpi-raw');
-        if (rawEl && sum > 0) rawEl.innerText = sum;
+        if (rawEl && (newsVal + kwVal + socialVal + count) > 0) {
+            rawEl.innerText = newsVal + kwVal + socialVal + count;
+        }
     };
-    const attach = () => {
+
+    async function refreshProjectHunterFromPageSource() {
+        try {
+            const resp = await fetch(PROJECT_ENDPOINT, { cache: 'no-store' });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            const cs = data.confidence_summary || {};
+            const csTotal = (cs.fix_bisa_masuk ?? 0) + (cs.fifty_fifty ?? 0) + (cs.tidak_bisa ?? 0);
+            const total = csTotal > 0
+                ? csTotal
+                : (typeof data.total === 'number' ? data.total : (Array.isArray(data.records) ? data.records.length : 0));
+            applyUnifiedCounts(total);
+        } catch (err) {
+            console.warn('Gagal menyinkronkan kartu PROJECT_HUNTER:', err);
+        }
+    }
+
+    const boot = () => {
         const projEl = document.getElementById('kpi-project-hunter');
         if (!projEl) return;
-        new MutationObserver(syncTotal).observe(projEl, { childList: true, characterData: true, subtree: true });
-        syncTotal();
+
+        // Jaga agar polling warehouse lama (jobs.opportunities = 580) tidak menimpa angka dari halaman Project
+        new MutationObserver(() => {
+            if (latestUnifiedProjectCount !== null && String(projEl.innerText).trim() !== String(latestUnifiedProjectCount)) {
+                applyUnifiedCounts(latestUnifiedProjectCount);
+            }
+        }).observe(projEl, { childList: true, characterData: true, subtree: true });
+
+        refreshProjectHunterFromPageSource();
+        setInterval(refreshProjectHunterFromPageSource, 60000);
     };
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', attach);
+        document.addEventListener('DOMContentLoaded', boot);
     } else {
-        attach();
+        boot();
     }
 })();
