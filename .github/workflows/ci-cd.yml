@@ -65,6 +65,12 @@ jobs:
           test -n "${SONAR_HOST_URL:-}" || { echo "ERROR: SONAR_HOST_URL kosong di Infisical"; exit 1; }
           printf 'SONAR_TOKEN=%s\nSONAR_HOST_URL=%s\n' "$SONAR_TOKEN" "$SONAR_HOST_URL" >> "$GITHUB_ENV"
 
+      - name: Install unzip
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            sudo dnf install -y unzip
+          fi
+
       - name: SonarQube scan
         uses: SonarSource/sonarqube-scan-action@v6
 
