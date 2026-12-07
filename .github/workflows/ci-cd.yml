@@ -68,24 +68,37 @@ jobs:
       - name: Install runner dependencies
         shell: bash
         run: |
-          if command -v apt-get >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y curl tar unzip grep
-          elif command -v dnf >/dev/null 2>&1; then
-            sudo dnf install -y curl tar unzip grep
-          elif command -v yum >/dev/null 2>&1; then
-            sudo yum install -y curl tar unzip grep
-          elif command -v apk >/dev/null 2>&1; then
-            sudo apk add --no-cache curl tar unzip grep
-          elif command -v pacman >/dev/null 2>&1; then
-            sudo pacman -Sy --noconfirm curl tar unzip grep
-          elif command -v zypper >/dev/null 2>&1; then
-            sudo zypper --non-interactive install curl tar unzip grep
-          else
-            echo "ERROR: No supported package manager found"
-            exit 1
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          if ! command -v unzip >/dev/null 2>&1; then
+            cat > "$RUNNER_TEMP/bin/unzip" <<'PY'
+          #!/usr/bin/env python3
+          import sys
+          import zipfile
+
+          args = sys.argv[1:]
+          destination = "."
+          archives = []
+          i = 0
+          while i < len(args):
+              arg = args[i]
+              if arg == "-d":
+                  i += 1
+                  destination = args[i]
+              elif arg.startswith("-"):
+                  pass
+              else:
+                  archives.append(arg)
+              i += 1
+          if len(archives) != 1:
+              raise SystemExit("unzip wrapper supports one archive")
+          with zipfile.ZipFile(archives[0]) as archive:
+              archive.extractall(destination)
+          PY
+            chmod +x "$RUNNER_TEMP/bin/unzip"
           fi
-          command -v curl tar unzip grep >/dev/null
+          command -v unzip
 
       - name: SonarQube scan
         uses: SonarSource/sonarqube-scan-action@v6
@@ -135,24 +148,35 @@ jobs:
       - name: Install runner dependencies
         shell: bash
         run: |
-          if command -v apt-get >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y curl tar unzip grep
-          elif command -v dnf >/dev/null 2>&1; then
-            sudo dnf install -y curl tar unzip grep
-          elif command -v yum >/dev/null 2>&1; then
-            sudo yum install -y curl tar unzip grep
-          elif command -v apk >/dev/null 2>&1; then
-            sudo apk add --no-cache curl tar unzip grep
-          elif command -v pacman >/dev/null 2>&1; then
-            sudo pacman -Sy --noconfirm curl tar unzip grep
-          elif command -v zypper >/dev/null 2>&1; then
-            sudo zypper --non-interactive install curl tar unzip grep
-          else
-            echo "ERROR: No supported package manager found"
-            exit 1
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          if ! command -v unzip >/dev/null 2>&1; then
+            cat > "$RUNNER_TEMP/bin/unzip" <<'PY'
+          #!/usr/bin/env python3
+          import sys
+          import zipfile
+
+          args = sys.argv[1:]
+          destination = "."
+          archives = []
+          i = 0
+          while i < len(args):
+              arg = args[i]
+              if arg == "-d":
+                  i += 1
+                  destination = args[i]
+              elif not arg.startswith("-"):
+                  archives.append(arg)
+              i += 1
+          if len(archives) != 1:
+              raise SystemExit("unzip wrapper supports one archive")
+          with zipfile.ZipFile(archives[0]) as archive:
+              archive.extractall(destination)
+          PY
+            chmod +x "$RUNNER_TEMP/bin/unzip"
           fi
-          command -v curl tar unzip grep >/dev/null
+          command -v unzip
 
       - name: Fetch environment from Infisical
         shell: bash
