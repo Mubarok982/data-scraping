@@ -1533,7 +1533,365 @@ def _short_hash(prefix: str, raw_str: str, max_len: int = 24) -> str:
     res = f"{prefix}_{h}" if prefix else h
     return res[:max_len]
 
+
+# =====================================================================
+# GATEKEEPER PRE-INSERT & AUTO-CLEANUP STAGING (scraper.raw_data)
+# =====================================================================
+import hashlib as _raw_hl
+import json as _raw_json
+import re as _raw_re
+import threading as _raw_th
+import time as _raw_time
+from urllib.parse import parse_qsl as _parse_qsl, urlencode as _urlencode, urlparse as _urlparse, urlunparse as _urlunparse
+
+_RAW_CLEANUP_LOCK = _raw_th.Lock()
+_LAST_RAW_CLEANUP_TS = 0.0
+
+_RAW_JUNK_HOSTS = (
+    "kbbi.web.id",
+    "kbbi.co.id",
+    "cari.co",
+    "cari.id",
+    "app.simpkb.id",
+    "leads.ddc.id",
+    "wikipedia.org",
+    "chromewebstore.google.com",
+)
+
+_RAW_SOCIAL_OR_PROJECT_TYPES = {
+    "threads",
+    "linkedin",
+    "sosmed",
+    "social",
+    "social_post",
+    "social_media",
+    "/api/v1/social/search",
+    "project",
+    "project_hunter",
+    "job_search",
+    "/api/v1/project/search",
+}
+
+
+def _raw_row_val(row, key: str, idx: int = 0):
+    if row is None:
+        return None
+    return row[key] if isinstance(row, dict) else row[idx]
+
+
+def _normalize_raw_url(raw_url: str) -> str:
+    u = str(raw_url or "").strip()
+    if not u.startswith(("http://", "https://")):
+        return ""
+    try:
+        p = _urlparse(u)
+        clean_q = [
+            (k, v)
+            for k, v in _parse_qsl(p.query, keep_blank_values=False)
+            if not k.lower().startswith("utm_") and k.lower() not in {"oc", "ref", "fbclid", "gclid"}
+        ]
+        return _urlunparse((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), "", _urlencode(clean_q), ""))
+    except Exception:
+        return u.lower().rstrip("/")
+
+
+def _extract_raw_signals(payload: dict) -> tuple[str, str]:
+    if not isinstance(payload, dict):
+        return "", ""
+    url = ""
+    for uk in ("url", "link", "Link", "Link_Profil", "post_url", "permalink"):
+        val = str(payload.get(uk) or "").strip()
+        if val.startswith(("http://", "https://")):
+            url = val
+            break
+    parts = []
+    for tk in (
+        "title",
+        "judul",
+        "text",
+        "teks",
+        "caption",
+        "content",
+        "description",
+        "Pekerjaan_Saat_Ini",
+        "keyword",
+        "query",
+    ):
+        v = str(payload.get(tk) or "").strip()
+        if v and v.lower() not in ("nan", "none", "null", "-"):
+            parts.append(v)
+    text = _raw_re.sub(r"\s+", " ", " ".join(parts)).strip()
+    return url, text
+
+
+def _is_junk_raw_payload(data_type: str, payload: dict, status: str = "") -> bool:
+    st_low = str(status or "").strip().lower()
+    if st_low in {"failed", "error", "skipped", "invalid"}:
+        return True
+    if not isinstance(payload, dict) or not payload:
+        return True
+
+    p_status = str(payload.get("status") or payload.get("processing_status") or "").strip().lower()
+    if p_status in {"failed", "error", "skipped", "invalid"}:
+        return True
+    if payload.get("error") and not any(payload.get(k) for k in ("title", "judul", "text", "teks", "url", "link")):
+        return True
+
+    url, text = _extract_raw_signals(payload)
+    u_low = url.lower()
+    t_low = text.lower()
+    dt_low = str(data_type or "").strip().lower()
+
+    if not url and len(text) < 12:
+        return True
+    if u_low and any(bad in u_low for bad in _RAW_JUNK_HOSTS):
+        return True
+    if "news.google.com" in u_low and dt_low in _RAW_SOCIAL_OR_PROJECT_TYPES:
+        return True
+    if ("/search?" in u_low or "/explore/tags/" in u_low) and len(text) < 20:
+        return True
+    if t_low.startswith(("arti kata cari", "cari akun gtk", "toko online terpercaya")):
+        return True
+    return False
+
+
+def _compute_deterministic_raw_hash(data_type: str, payload: dict) -> str:
+    dt_low = str(data_type or "generic").strip().lower()
+    url, text = _extract_raw_signals(payload)
+    norm_u = _normalize_raw_url(url)
+    if norm_u:
+        base_key = f"{dt_low}|u|{norm_u}"
+    elif text:
+        norm_t = _raw_re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()[:200]
+        base_key = f"{dt_low}|t|{norm_t}"
+    else:
+        stable_dict = {
+            k: v
+            for k, v in sorted(payload.items())
+            if k not in {"collected_at", "scraped_at", "fetched_at", "timestamp", "created_at", "updated_at", "external_id", "payload_hash"}
+        }
+        base_key = f"{dt_low}|j|{_raw_json.dumps(stable_dict, sort_keys=True, default=str)[:400]}"
+    return "det_" + _raw_hl.sha256(base_key.encode("utf-8", errors="ignore")).hexdigest()[:28]
+
+
+def filter_and_dedup_raw_items(items: list[dict]) -> list[dict]:
+    """Saring data failed, sampah, dan duplikat SEBELUM masuk ke scraper.raw_data."""
+    if not items:
+        return []
+
+    cleaned: list[dict] = []
+    seen_hashes: set[str] = set()
+
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        dt = str(item.get("data_type") or item.get("category") or "").strip()
+        st = str(item.get("processing_status") or item.get("status") or "").strip()
+        payload = item.get("payload") if isinstance(item.get("payload"), dict) else item
+
+        if _is_junk_raw_payload(dt, payload, st):
+            continue
+
+        det_hash = _compute_deterministic_raw_hash(dt, payload)
+        if det_hash in seen_hashes:
+            continue
+        seen_hashes.add(det_hash)
+
+        row_copy = dict(item)
+        row_copy["payload_hash"] = det_hash
+        if not row_copy.get("external_id"):
+            row_copy["external_id"] = det_hash
+        cleaned.append(row_copy)
+
+    if not cleaned:
+        return []
+
+    # Cek hash yang sudah ada di PostgreSQL agar duplikat lintas siklus tidak ikut di-insert
+    try:
+        conn = get_conn()
+        if conn:
+            try:
+                hashes = [r["payload_hash"] for r in cleaned]
+                existing: set[str] = set()
+                with conn.cursor() as cur:
+                    for i in range(0, len(hashes), 500):
+                        chunk = hashes[i : i + 500]
+                        placeholders = ",".join(["%s"] * len(chunk))
+                        cur.execute(
+                            f"SELECT payload_hash FROM scraper.raw_data WHERE payload_hash IN ({placeholders})",
+                            tuple(chunk),
+                        )
+                        for r in cur.fetchall():
+                            val = _raw_row_val(r, "payload_hash", 0)
+                            if val:
+                                existing.add(str(val))
+                if existing:
+                    cleaned = [r for r in cleaned if r["payload_hash"] not in existing]
+            finally:
+                conn.close()
+    except Exception:
+        pass
+
+    return cleaned
+
+
+def cleanup_raw_data_auto(retention_days: int = 7, max_staging_rows: int = 25000) -> dict:
+    """Bersihkan otomatis duplikat, status failed, sampah, dan log staging lama di scraper.raw_data."""
+    stats = {"before": 0, "deleted_failed": 0, "deleted_junk": 0, "deleted_dup": 0, "deleted_old": 0, "after": 0}
+    conn = None
+    try:
+        conn = get_conn()
+        if not conn:
+            return stats
+
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'scraper' AND table_name = 'raw_data'
+            """)
+            cols = {str(_raw_row_val(r, "column_name", 0)) for r in cur.fetchall()}
+            if not cols:
+                return stats
+
+            cur.execute("SELECT COUNT(*) FROM scraper.raw_data")
+            stats["before"] = int(_raw_row_val(cur.fetchone(), "count", 0) or 0)
+
+            # 1. Hapus status failed / error / skipped
+            if "processing_status" in cols:
+                cur.execute("""
+                    DELETE FROM scraper.raw_data
+                    WHERE LOWER(COALESCE(processing_status, '')) IN ('failed', 'error', 'skipped', 'invalid')
+                """)
+                stats["deleted_failed"] = cur.rowcount or 0
+
+            # 2. Hapus data sampah (KBBI, cari.co, Google News nyasar ke sosmed/project, payload kosong)
+            if "payload" in cols:
+                cur.execute("""
+                    DELETE FROM scraper.raw_data
+                    WHERE payload IS NULL
+                       OR payload::text IN ('{}', 'null', '')
+                       OR LOWER(COALESCE(payload->>'url', payload->>'link', payload->>'Link', '')) ~ '(kbbi\.web\.id|kbbi\.co\.id|cari\.co|cari\.id|simpkb\.id|leads\.ddc\.id)'
+                       OR (
+                            LOWER(COALESCE(data_type, '')) IN ('threads', 'linkedin', 'sosmed', 'social', 'social_post', 'social_media', 'project', 'project_hunter', 'job_search')
+                            AND LOWER(COALESCE(payload->>'url', payload->>'link', payload->>'Link', '')) LIKE '%%news.google.com%%'
+                       )
+                """)
+                stats["deleted_junk"] = cur.rowcount or 0
+
+            # 3. Hapus duplikat berdasarkan data_type + URL / judul / teks (sisakan terbaru)
+            order_expr = "collected_at DESC NULLS LAST, ctid DESC" if "collected_at" in cols else "ctid DESC"
+            dt_expr = "COALESCE(LOWER(data_type), '')" if "data_type" in cols else "''"
+            fp_expr = (
+                """COALESCE(
+                    NULLIF(LOWER(SPLIT_PART(TRIM(payload->>'url'), '?', 1)), ''),
+                    NULLIF(LOWER(SPLIT_PART(TRIM(payload->>'link'), '?', 1)), ''),
+                    NULLIF(LOWER(SPLIT_PART(TRIM(payload->>'Link'), '?', 1)), ''),
+                    NULLIF(LOWER(TRIM(payload->>'title')), ''),
+                    NULLIF(LOWER(TRIM(payload->>'judul')), ''),
+                    LEFT(LOWER(TRIM(COALESCE(payload->>'text', payload->>'teks', payload::text))), 220)
+                )"""
+                if "payload" in cols
+                else "ctid::text"
+            )
+            cur.execute(f"""
+                WITH ranked AS (
+                    SELECT
+                        ctid,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY {dt_expr}, {fp_expr}
+                            ORDER BY {order_expr}
+                        ) AS rn
+                    FROM scraper.raw_data
+                )
+                DELETE FROM scraper.raw_data
+                WHERE ctid IN (SELECT ctid FROM ranked WHERE rn > 1)
+            """)
+            stats["deleted_dup"] = cur.rowcount or 0
+
+            # 4. Pangkas staging log lama (> retention_days) & jaga batas maksimal agar RAW_PAYLOAD tetap proporsional
+            if "collected_at" in cols:
+                cur.execute(
+                    f"""
+                    DELETE FROM scraper.raw_data
+                    WHERE collected_at < NOW() - INTERVAL '{int(retention_days)} days'
+                    """
+                )
+                stats["deleted_old"] += cur.rowcount or 0
+
+                cur.execute(f"""
+                    WITH overflow AS (
+                        SELECT ctid
+                        FROM scraper.raw_data
+                        ORDER BY collected_at DESC NULLS LAST, ctid DESC
+                        OFFSET {int(max_staging_rows)}
+                    )
+                    DELETE FROM scraper.raw_data
+                    WHERE ctid IN (SELECT ctid FROM overflow)
+                """)
+                stats["deleted_old"] += cur.rowcount or 0
+
+        conn.commit()
+
+        try:
+            conn.autocommit = True
+            with conn.cursor() as cur:
+                cur.execute("ANALYZE scraper.raw_data")
+                cur.execute("SELECT COUNT(*) FROM scraper.raw_data")
+                stats["after"] = int(_raw_row_val(cur.fetchone(), "count", 0) or 0)
+        except Exception:
+            pass
+
+        try:
+            if "invalidate_all_caches" in globals():
+                invalidate_all_caches()
+        except Exception:
+            pass
+
+        total_removed = stats["deleted_failed"] + stats["deleted_junk"] + stats["deleted_dup"] + stats["deleted_old"]
+        if total_removed > 0:
+            print(
+                f"🧹 [AUTO-CLEANUP raw_data] {stats['before']:,} -> {stats['after']:,} baris "
+                f"(dup=-{stats['deleted_dup']:,}, failed=-{stats['deleted_failed']:,}, "
+                f"junk=-{stats['deleted_junk']:,}, old/cap=-{stats['deleted_old']:,})"
+            )
+    except Exception as e:
+        print(f"⚠️ [AUTO-CLEANUP raw_data] Gagal: {e}")
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    return stats
+
+
+def _trigger_raw_cleanup_async(force: bool = False):
+    global _LAST_RAW_CLEANUP_TS
+    now = _raw_time.time()
+    if not force and (now - _LAST_RAW_CLEANUP_TS) < 1800:
+        return
+    if not _RAW_CLEANUP_LOCK.acquire(blocking=False):
+        return
+
+    def _worker():
+        global _LAST_RAW_CLEANUP_TS
+        try:
+            _LAST_RAW_CLEANUP_TS = _raw_time.time()
+            cleanup_raw_data_auto(retention_days=7, max_staging_rows=25000)
+        finally:
+            _RAW_CLEANUP_LOCK.release()
+
+    _raw_th.Thread(target=_worker, daemon=True, name="ddc-raw-autoclean").start()
+
+
+
 def auto_ingest_to_supabase(schema_name: str, table_name: str, data_list: list) -> int:
+    if schema == "scraper" and table == "raw_data":
+        data_list = filter_and_dedup_raw_items(data_list or [])
+        _trigger_raw_cleanup_async(force=False)
+        if not data_list:
+            return 0
     """Memasukkan list of dict hasil scraping ke Supabase tanpa terjebak UNIQUE constraint sample_row."""
     if not data_list or not isinstance(data_list, list):
         return 0
@@ -1822,3 +2180,6 @@ def auto_ingest_scraper_pipeline(category_hint: str, rows: list) -> dict:
     c_sent = 0  # Auto-sentimen dimatikan, pakai GGAI (Workflow 2)
 
     return {"raw_data": c_raw, "domain": c_dom, "sentiment": c_sent}
+
+# Jalankan pembersihan otomatis staging raw_data saat startup (background)
+_raw_th.Timer(8.0, lambda: _trigger_raw_cleanup_async(force=True)).start()
