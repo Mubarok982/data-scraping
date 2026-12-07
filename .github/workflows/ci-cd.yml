@@ -20,7 +20,7 @@ jobs:
     environment: dev
     runs-on:
       group: server local
-      labels: [self-hosted, linux, x64, fedora]
+      labels: [self-hosted]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -77,7 +77,7 @@ jobs:
     needs: sonarqube
     runs-on:
       group: server local
-      labels: [self-hosted, linux, x64, fedora]
+      labels: [self-hosted]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -91,7 +91,7 @@ jobs:
     needs: ci
     runs-on:
       group: server local
-      labels: [self-hosted, linux, x64, fedora]
+      labels: [self-hosted]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
