@@ -891,9 +891,16 @@ _SINGLE_RTT_32_COUNT_SQL = "SELECT json_build_object(" + ", ".join(
     f"'{tbl}', (SELECT COUNT(*) FROM {tbl})" for tbl in _ALL_32_TABLES
 ) + ") AS full_counts"
 
+_SINGLE_RTT_WITH_JOBS_COUNT_SQL = (
+    "SELECT json_build_object("
+    + ", ".join(f"'{tbl}', (SELECT COUNT(*) FROM {tbl})" for tbl in _ALL_32_TABLES)
+    + ", 'jobs.project_opportunities', (SELECT COUNT(*) FROM jobs.project_opportunities)"
+    + ") AS full_counts"
+)
+
 
 def get_warehouse_summary_stats() -> dict:
-    """Mengambil ringkasan jumlah baris utama + rincian 32 tabel dalam 1 round-trip SQL + cache TTL."""
+    """Mengambil ringkasan jumlah baris utama + rincian 32 tabel (+ jobs.project_opportunities) dalam 1 round-trip SQL + cache TTL."""
     now = _pool_time.time()
     cached = _SUMMARY_STATS_CACHE["data"]
     if cached is not None and (now - _SUMMARY_STATS_CACHE["ts"]) < _SUMMARY_STATS_TTL:
@@ -912,7 +919,11 @@ def get_warehouse_summary_stats() -> dict:
         try:
             with conn:
                 with conn.cursor() as cur:
-                    cur.execute(_SINGLE_RTT_32_COUNT_SQL)
+                    try:
+                        cur.execute(_SINGLE_RTT_WITH_JOBS_COUNT_SQL)
+                    except Exception:
+                        conn.rollback()
+                        cur.execute(_SINGLE_RTT_32_COUNT_SQL)
                     row = cur.fetchone() or {}
                     raw_counts = row.get("full_counts") or {}
                     if isinstance(raw_counts, str):
@@ -929,6 +940,7 @@ def get_warehouse_summary_stats() -> dict:
                         "social_accounts": full_schema_counts["social.accounts"],
                         "social_posts": full_schema_counts["social.posts"],
                         "sentiment_results": full_schema_counts["analytics.sentiment_results"],
+                        "project_opportunities": int(raw_counts.get("jobs.project_opportunities", 0) or 0),
                     }
             res = {
                 "connected": True,

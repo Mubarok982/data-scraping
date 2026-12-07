@@ -507,7 +507,11 @@ def open_api_warehouse_records(
 def open_api_warehouse_analytics():
     from backend import db as _db
 
-    fn = getattr(_db, "get_warehouse_analytics", None) or getattr(_db, "get_global_analytics", None)
+    fn = (
+        getattr(_db, "get_dashboard_analytics", None)
+        or getattr(_db, "get_warehouse_analytics", None)
+        or getattr(_db, "get_global_analytics", None)
+    )
     data = fn() if callable(fn) else {}
     return {"status": "success", "analytics": data}
 

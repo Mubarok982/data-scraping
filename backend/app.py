@@ -1565,26 +1565,28 @@ def _ensure_scheduler_on_startup():
 def _inject_project_count_to_status(payload: dict) -> dict:
     if not isinstance(payload, dict):
         return payload
+
     p_cnt = 0
-    try:
-        from backend.db import get_conn, put_conn
-        conn = get_conn()
+    for k in ("warehouse", "supabase_warehouse"):
+        existing = payload.get(k, {}).get("counts", {}).get("project_opportunities")
+        if isinstance(existing, int) and existing > 0:
+            p_cnt = existing
+            break
+
+    if p_cnt <= 0:
         try:
-            with conn.cursor() as cur:
+            from backend.db import get_conn
+            conn = get_conn()
+            if conn:
                 try:
-                    cur.execute("SELECT COUNT(*) FROM jobs.project_opportunities")
-                    p_cnt = int((cur.fetchone() or [0])[0] or 0)
-                except Exception:
-                    conn.rollback()
-                    cur.execute("SELECT COUNT(*) FROM scraper.raw_data WHERE LOWER(COALESCE(category, '')) = 'project'")
-                    p_cnt = int((cur.fetchone() or [0])[0] or 0)
-        finally:
-            try:
-                put_conn(conn)
-            except Exception:
-                pass
-    except Exception:
-        pass
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT COUNT(*) AS cnt FROM jobs.project_opportunities")
+                        r = cur.fetchone() or {}
+                        p_cnt = int(r.get("cnt", 0) if isinstance(r, dict) else (r[0] or 0))
+                finally:
+                    conn.close()
+        except Exception:
+            pass
 
     if p_cnt <= 0:
         try:
@@ -1597,26 +1599,6 @@ def _inject_project_count_to_status(payload: dict) -> dict:
     for k in ("warehouse", "supabase_warehouse"):
         if isinstance(payload.get(k), dict) and isinstance(payload[k].get("counts"), dict):
             payload[k]["counts"]["project_opportunities"] = p_cnt
-    return payload
-    try:
-        from backend.db import get_conn
-        conn = get_conn()
-        try:
-            with conn.cursor() as cur:
-                try:
-                    cur.execute("SELECT COUNT(*) FROM jobs.project_opportunities")
-                    p_cnt = int((cur.fetchone() or [0])[0] or 0)
-                except Exception:
-                    conn.rollback()
-                    cur.execute("SELECT COUNT(*) FROM scraper.raw_data WHERE LOWER(COALESCE(category, '')) = 'project'")
-                    p_cnt = int((cur.fetchone() or [0])[0] or 0)
-        finally:
-            conn.close()
-        for k in ("warehouse", "supabase_warehouse"):
-            if isinstance(payload.get(k), dict) and isinstance(payload[k].get("counts"), dict):
-                payload[k]["counts"]["project_opportunities"] = p_cnt
-    except Exception:
-        pass
     return payload
 
 
@@ -1937,7 +1919,7 @@ def _normalize_project_row(raw: dict) -> dict | None:
         return None
     if not isinstance(raw, dict):
         return None
-    src = raw
+    src = dict(raw)
     for k in ("payload", "raw_payload", "data"):
         inner = raw.get(k)
         if isinstance(inner, str) and inner.strip().startswith("{"):
@@ -1946,7 +1928,31 @@ def _normalize_project_row(raw: dict) -> dict | None:
             except Exception:
                 inner = None
         if isinstance(inner, dict) and (inner.get("title") or inner.get("confidence_status")):
-            src = inner
+            merged_inner = dict(inner)
+            meta_json = merged_inner.get("post_metadata_json")
+            if isinstance(meta_json, str) and meta_json.strip().startswith("{"):
+                try:
+                    meta_json = json.loads(meta_json)
+                except Exception:
+                    meta_json = None
+            if isinstance(meta_json, dict):
+                for mk, mv in meta_json.items():
+                    if mv not in (None, "", []) and not merged_inner.get(mk):
+                        merged_inner[mk] = mv
+            # Bawa kolom teratas tabel (mis. jobs.project_opportunities) sebagai fallback
+            for top_k, dst_k in (
+                ("project_sources", "source_platform"),
+                ("snippet", "content"),
+                ("keyword", "skills"),
+                ("company", "company"),
+                ("url", "url"),
+                ("title", "title"),
+                ("confidence_status", "confidence_status"),
+                ("confidence_score", "confidence_score"),
+            ):
+                if raw.get(top_k) not in (None, "") and not merged_inner.get(dst_k):
+                    merged_inner[dst_k] = raw[top_k]
+            src = merged_inner
             break
 
     title = str(src.get("title") or "").strip()
@@ -1969,7 +1975,13 @@ def _normalize_project_row(raw: dict) -> dict | None:
         out[col] = val
 
     if not out["published_at"]:
-        fallback_dt = raw.get("collected_at") or raw.get("processed_at") or raw.get("created_at") or ""
+        fallback_dt = (
+            raw.get("collected_at")
+            or raw.get("processed_at")
+            or raw.get("created_at")
+            or raw.get("updated_at")
+            or ""
+        )
         out["published_at"] = str(fallback_dt)[:19] if fallback_dt else ""
     raw_score = src.get("confidence_score", "")
     if str(raw_score).strip() not in ("", "nan", "None"):
@@ -2035,47 +2047,72 @@ def load_all_project_records(limit: int = 5000, force: bool = False) -> dict:
         merged.append(row)
         return True
 
-    # A. Tarik data historis dari Supabase scraper.raw_data (terbaru dulu via collected_at)
+    # A. Tarik data historis dari Supabase (jobs.project_opportunities + scraper.raw_data)
     try:
         from backend.db import get_conn
         conn = get_conn()
         if conn:
             try:
                 with conn.cursor() as cur:
-                    cur.execute(
-                        """
-                        SELECT payload, collected_at, data_type
-                        FROM scraper.raw_data
-                        WHERE LOWER(COALESCE(data_type, '')) IN (
-                            'job_search', 'project_hunter', 'project', '/api/v1/project/search',
-                            'social_post', 'social', 'social_media', '/api/v1/social/search'
+                    # A1. Tabel utama jobs.project_opportunities
+                    try:
+                        cur.execute(
+                            """
+                            SELECT keyword, project_sources, region_indonesia, title, company, url,
+                                   snippet, confidence_status, confidence_score, raw_payload,
+                                   created_at, updated_at
+                            FROM jobs.project_opportunities
+                            ORDER BY created_at DESC NULLS LAST
+                            LIMIT %s
+                            """,
+                            (limit,),
                         )
-                        OR LOWER(COALESCE(category, '')) = 'project' 
-                        ORDER BY collected_at DESC NULLS LAST
-                        LIMIT %s
-                        """,
-                        (limit,)
-                    )
-                    from backend.sales_radar_sources import _is_priority_social_lead
-                    for r in cur.fetchall():
-                        if isinstance(r, dict):
-                            row_dict = dict(r)
-                            dt = str(r.get("data_type") or "")
-                        else:
-                            row_dict = {"payload": r[0], "collected_at": r[1]}
-                            dt = str(r[2] or "")
-                        if dt in {"social_post", "social", "social_media", "/api/v1/social/search"}:
-                            blob_txt = str(row_dict.get("payload") or "")
-                            if not _is_priority_social_lead(blob_txt):
-                                continue
-                            row_dict["signal_type"] = "PRIORITY SOCIAL"
-                            row_dict["is_priority"] = True
-                        if _add_row(row_dict):
-                            db_rows_read += 1
+                        for r in cur.fetchall():
+                            row_dict = dict(r) if isinstance(r, dict) else {}
+                            if row_dict and _add_row(row_dict):
+                                db_rows_read += 1
+                    except Exception as _jobs_err:
+                        conn.rollback()
+                        print("⚠️ [Project Records] Gagal baca jobs.project_opportunities:", _jobs_err)
+
+                    # A2. Peluang & social lead dari scraper.raw_data (tanpa kolom category yang tidak ada)
+                    try:
+                        cur.execute(
+                            """
+                            SELECT payload, collected_at, data_type
+                            FROM scraper.raw_data
+                            WHERE LOWER(COALESCE(data_type, '')) IN (
+                                'job_search', 'project_hunter', 'project', '/api/v1/project/search',
+                                'social_post', 'social', 'social_media', '/api/v1/social/search'
+                            )
+                            ORDER BY collected_at DESC NULLS LAST
+                            LIMIT %s
+                            """,
+                            (limit,),
+                        )
+                        from backend.sales_radar_sources import _is_priority_social_lead
+                        for r in cur.fetchall():
+                            if isinstance(r, dict):
+                                row_dict = dict(r)
+                                dt = str(r.get("data_type") or "")
+                            else:
+                                row_dict = {"payload": r[0], "collected_at": r[1]}
+                                dt = str(r[2] or "")
+                            if dt in {"social_post", "social", "social_media", "/api/v1/social/search"}:
+                                blob_txt = str(row_dict.get("payload") or "")
+                                if not _is_priority_social_lead(blob_txt):
+                                    continue
+                                row_dict["signal_type"] = "PRIORITY SOCIAL"
+                                row_dict["is_priority"] = True
+                            if _add_row(row_dict):
+                                db_rows_read += 1
+                    except Exception as _raw_err:
+                        conn.rollback()
+                        print("⚠️ [Project Records] Gagal baca scraper.raw_data:", _raw_err)
             finally:
                 conn.close()
     except Exception as _db_err:
-        print("⚠️ [Project Records] Gagal baca Supabase:", _db_err)
+        print("⚠️ [Project Records] Gagal koneksi Supabase:", _db_err)
 
     # B. Gabungkan seluruh arsip CSV lokal (project_hunter_*.csv & cron_job_search_*.csv)
     patterns = [

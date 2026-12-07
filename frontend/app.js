@@ -2071,7 +2071,7 @@ function applyBankLinkedInFilters() {
 
     const conf = (document.getElementById('bd-li-filter-conf')?.value || '').toLowerCase();
     const src = (document.getElementById('bd-li-filter-source')?.value || '').toLowerCase();
-    const srv = (document.getElementById('bd-li-filter-service', 'proj-filter-conf', 'proj-filter-source', 'proj-filter-service')?.value || '').toLowerCase();
+    const srv = (document.getElementById('bd-li-filter-service')?.value || '').toLowerCase();
 
     const filtered = rows.filter(r => {
         const allTxt = Object.values(r).join(' ').toLowerCase();
@@ -2403,9 +2403,10 @@ window.addEventListener('DOMContentLoaded', () => {
         return __projectHistoryPromise;
     }
     window.loadProjectHistory = loadProjectHistory;
-    // === DDC AUTO-LOAD PROJECT HISTORY ON DIRECT URL ===
-    if (window.location.pathname.toLowerCase().includes('/dashboard/project') ||
-        new URLSearchParams(window.location.search).get('page') === 'project') {
+    // === DDC AUTO-LOAD PROJECT HISTORY (hanya untuk mode SPA index, standalone ditangani bootUnifiedShell) ===
+    const _isStandaloneProj = (document.body && document.body.dataset && document.body.dataset.page === 'project')
+        || /^\/dashboard\/project\/?$/i.test(window.location.pathname || '');
+    if (!_isStandaloneProj && new URLSearchParams(window.location.search).get('page') === 'project') {
         setTimeout(() => { loadProjectHistory(false); }, 50);
     }
 
