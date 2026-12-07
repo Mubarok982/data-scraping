@@ -20,7 +20,7 @@ jobs:
     environment: dev
     runs-on:
       group: server local
-      labels: [self-hosted, linux, x64]
+      labels: [self-hosted, linux, x64, fedora]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,7 +40,7 @@ jobs:
           umask 077
           export INFISICAL_DISABLE_UPDATE_CHECK=true
           export INFISICAL_DOMAIN="${INFISICAL_URL%/}"
-          command -v infisical >/dev/null
+          command -v infisical >/dev/null || { echo "ERROR: infisical CLI tidak ditemukan di runner $(hostname)"; exit 1; }
           infisical export \
             --domain="$INFISICAL_DOMAIN" \
             --projectId="$INFISICAL_PROJECT_ID" \
@@ -51,8 +51,8 @@ jobs:
           set -a
           . "$RUNNER_TEMP/sonar.env"
           set +a
-          test -n "${SONAR_TOKEN:-}"
-          test -n "${SONAR_HOST_URL:-}"
+          test -n "${SONAR_TOKEN:-}" || { echo "ERROR: SONAR_TOKEN kosong di Infisical"; exit 1; }
+          test -n "${SONAR_HOST_URL:-}" || { echo "ERROR: SONAR_HOST_URL kosong di Infisical"; exit 1; }
           printf 'SONAR_TOKEN=%s\nSONAR_HOST_URL=%s\n' "$SONAR_TOKEN" "$SONAR_HOST_URL" >> "$GITHUB_ENV"
 
       - name: SonarQube scan
@@ -67,7 +67,7 @@ jobs:
     needs: sonarqube
     runs-on:
       group: server local
-      labels: [self-hosted, linux, x64]
+      labels: [self-hosted, linux, x64, fedora]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -81,7 +81,7 @@ jobs:
     needs: ci
     runs-on:
       group: server local
-      labels: [self-hosted, linux, x64]
+      labels: [self-hosted, linux, x64, fedora]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -111,7 +111,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          command -v infisical >/dev/null
+          command -v infisical >/dev/null || { echo "ERROR: infisical CLI tidak ditemukan di runner $(hostname)"; exit 1; }
           export INFISICAL_DISABLE_UPDATE_CHECK=true
           export INFISICAL_DOMAIN="${INFISICAL_URL%/}"
           infisical export \
