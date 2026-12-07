@@ -3,33 +3,31 @@ const API_BASE = 'http://192.168.2.112:7860'.replace(/\/+$/, '');
 
 const runStartedAt = new Date().toISOString();
 
-// Kuota seimbang: Berita ditingkatkan agar mengejar porsi Sosmed, plus Keyword/Trend aktif
+// Kuota seimbang lintas domain:
+// - Berita: ~240 baris (6 topik x 40)
+// - Keyword/Trend: ~240 baris (6 topik x 40)
+// - Sosmed: ~600 baris merata (~100 per platform: IG, FB, TT, X, Threads, LinkedIn)
+// - Project Hunter: 8 query beragam lintas sumber (hindari duplikasi SPSE/SIRUP)
 const LIMITS = {
-  berita: 75,
+  berita: 40,
   keyword: 40,
-  instagram: 35,
-  facebook: 35,
-  tiktok: 35,
-  twitter: 35,
-  threads: 30,
-  linkedin: 35,
+  instagram: 25,
+  facebook: 25,
+  tiktok: 25,
+  twitter: 25,
+  threads: 25,
+  linkedin: 25,
 };
 
 const KEYWORDS = {
-  // 12 topik bisnis, teknologi, digitalisasi, & ekonomi RI (bersih dari spam politik lama)
+  // 6 topik bisnis, teknologi, digitalisasi, & ekonomi RI agar seimbang dengan sosmed
   berita: [
     'ekonomi digital indonesia',
     'startup teknologi AI indonesia',
     'transformasi digital BUMN pemerintahan',
     'keamanan siber data indonesia',
-    'investasi fintech cloud indonesia',
     'pengadaan sistem informasi pemerintah',
-    'smart city digitalisasi daerah',
     'industri perangkat lunak indonesia',
-    'infrastruktur pusat data cloud',
-    'inovasi teknologi kesehatan pendidikan',
-    'e-commerce logistik digital',
-    'kebijakan teknologi informasi komdigi',
   ],
 
   // Keyword & Trend agar kartu KW_&_TRENDS ikut ter-update otomatis setiap 8 jam
@@ -47,31 +45,30 @@ const KEYWORDS = {
     'startupindonesia',
     'digitalisasi',
     'softwarehouseindonesia',
-    'kebakaranhutan',
   ],
 
   facebook: [
     'teknologi digital indonesia',
     'cari vendor aplikasi website',
     'software house indonesia',
-    'kebakaranhutan',
+    'transformasi digital umkm',
   ],
 
   tiktok: [
     'teknologi',
     'codingindonesia',
     'startupindonesia',
-    'kebakaranhutan',
+    'digitalisasiindonesia',
   ],
 
   twitter: [
     'AI teknologi indonesia',
     'startup digital indonesia',
     'cari vendor aplikasi',
-    'kebakaranhutan',
+    'transformasi digital',
   ],
 
-  // Sinyal Priority Project dari Threads
+  // Sinyal Priority Project & Tech Discussion dari Threads
   threads: [
     'cari vendor aplikasi',
     'butuh software house',
@@ -79,29 +76,25 @@ const KEYWORDS = {
     'software developer indonesia',
   ],
 
-  // Sinyal Priority Project & Tech Talent dari LinkedIn
+  // Sinyal Priority Project & Tech Talent dari LinkedIn (campuran post & profile)
   linkedin: [
     'cari vendor software house',
     'butuh vendor aplikasi',
-    'IT outsourcing indonesia',
     'Backend Developer',
-    'Data Scientist Machine Learning',
-    'custom software',
+    'Fullstack Software Engineer',
   ],
 };
 
-// Cakupan lengkap Wave 1 (B2G & BUMN), Wave 2 (Multilateral), & Wave 3 (Marketplace + Priority Social)
+// Variasikan keyword antar sumber agar tidak menumpuk duplikat paket yang sama
 const PROJECT_JOBS = [
-  { keyword: 'aplikasi', project_sources: 'lpse', max_results: 45 },
-  { keyword: 'sistem informasi', project_sources: 'lpse', max_results: 45 },
-  { keyword: 'website', project_sources: 'lpse', max_results: 40 },
-  { keyword: 'aplikasi', project_sources: 'sirup', max_results: 45 },
-  { keyword: 'sistem informasi', project_sources: 'sirup', max_results: 45 },
-  { keyword: 'aplikasi', project_sources: 'bumn', max_results: 40 },
-  { keyword: 'sistem informasi', project_sources: 'bumn', max_results: 40 },
-  { keyword: 'software', project_sources: 'all', max_results: 45 },
-  { keyword: 'digital', project_sources: 'all', max_results: 45 },
-  { keyword: 'aplikasi', project_sources: 'projects_coid', max_results: 30 },
+  { keyword: 'sistem informasi', project_sources: 'lpse', max_results: 35 },
+  { keyword: 'aplikasi web', project_sources: 'lpse', max_results: 35 },
+  { keyword: 'dashboard data', project_sources: 'sirup', max_results: 35 },
+  { keyword: 'integrasi erp', project_sources: 'sirup', max_results: 35 },
+  { keyword: 'keamanan siber', project_sources: 'bumn', max_results: 30 },
+  { keyword: 'aplikasi mobile', project_sources: 'projects_coid', max_results: 30 },
+  { keyword: 'software developer', project_sources: 'all', max_results: 35 },
+  { keyword: 'digitalisasi portal', project_sources: 'all', max_results: 35 },
 ];
 
 function uniqueKeywords(list) {

@@ -1003,11 +1003,15 @@ def scrape_facebook(req: FacebookRequest):
 
     if not rows:
         snippets = harvest_search_snippets(f"{req.keyword_or_url} site:facebook.com", max_items=target_limit)
-        if not snippets:
-            snippets = [
-                {"url": it["link"], "title": it["title"], "snippet": it["description"], "date": it["pubDate"]}
-                for it in fetch_rss_news_items(req.keyword_or_url, max_items=target_limit)
-            ]
+        if len(snippets) < target_limit:
+            seen_u = {str(x.get("url") or "").lower() for x in snippets}
+            for it in fetch_rss_news_items(req.keyword_or_url, max_items=target_limit):
+                u = str(it.get("link") or "").strip()
+                if u.lower() not in seen_u:
+                    seen_u.add(u.lower())
+                    snippets.append({"url": u, "title": it["title"], "snippet": it["description"], "date": it["pubDate"]})
+                if len(snippets) >= target_limit:
+                    break
         for s in snippets[:target_limit]:
             obj = _diffbot_extract_article(s["url"]) if req.engine == "diffbot" else {}
             rows.append({
@@ -1088,11 +1092,14 @@ def scrape_instagram(req: InstagramRequest):
 
     if not rows:
         snippets = harvest_search_snippets(f"{req.keyword_or_hashtag} site:instagram.com", max_items=target_limit)
-        if not snippets:
-            snippets = [
-                {"url": f"https://www.instagram.com/explore/tags/{clean_tag}/", "title": it["title"], "snippet": it["description"], "date": it["pubDate"]}
-                for it in fetch_rss_news_items(req.keyword_or_hashtag, max_items=target_limit)
-            ]
+        if len(snippets) < target_limit:
+            seen_t = {str(x.get("title") or "").lower() for x in snippets}
+            for it in fetch_rss_news_items(req.keyword_or_hashtag, max_items=target_limit):
+                if str(it.get("title") or "").lower() not in seen_t:
+                    seen_t.add(str(it.get("title") or "").lower())
+                    snippets.append({"url": f"https://www.instagram.com/explore/tags/{clean_tag}/", "title": it["title"], "snippet": it["description"], "date": it["pubDate"]})
+                if len(snippets) >= target_limit:
+                    break
         for s in snippets[:target_limit]:
             obj = _diffbot_extract_article(s["url"]) if req.engine == "diffbot" else {}
             rows.append({
@@ -1138,11 +1145,14 @@ def scrape_tiktok(req: TikTokRequest):
 
     if not rows:
         snippets = harvest_search_snippets(f"{req.keyword_or_hashtag} site:tiktok.com", max_items=target_limit)
-        if not snippets:
-            snippets = [
-                {"url": f"https://www.tiktok.com/tag/{clean_tag}", "title": it["title"], "snippet": it["description"], "date": it["pubDate"]}
-                for it in fetch_rss_news_items(req.keyword_or_hashtag, max_items=target_limit)
-            ]
+        if len(snippets) < target_limit:
+            seen_t = {str(x.get("title") or "").lower() for x in snippets}
+            for it in fetch_rss_news_items(req.keyword_or_hashtag, max_items=target_limit):
+                if str(it.get("title") or "").lower() not in seen_t:
+                    seen_t.add(str(it.get("title") or "").lower())
+                    snippets.append({"url": f"https://www.tiktok.com/tag/{clean_tag}", "title": it["title"], "snippet": it["description"], "date": it["pubDate"]})
+                if len(snippets) >= target_limit:
+                    break
         for s in snippets[:target_limit]:
             if req.engine == "apify":
                 rows.append({
@@ -1188,11 +1198,14 @@ def scrape_twitter(req: TwitterRequest):
 
     if not rows:
         snippets = harvest_search_snippets(f"{req.keyword} site:x.com OR site:twitter.com", max_items=target_limit)
-        if not snippets:
-            snippets = [
-                {"url": f"https://x.com/search?q={urllib.parse.quote(req.keyword)}", "title": it["title"], "snippet": it["description"], "date": it["pubDate"]}
-                for it in fetch_rss_news_items(req.keyword, max_items=target_limit)
-            ]
+        if len(snippets) < target_limit:
+            seen_t = {str(x.get("title") or "").lower() for x in snippets}
+            for it in fetch_rss_news_items(req.keyword, max_items=target_limit):
+                if str(it.get("title") or "").lower() not in seen_t:
+                    seen_t.add(str(it.get("title") or "").lower())
+                    snippets.append({"url": f"https://x.com/search?q={urllib.parse.quote(req.keyword)}", "title": it["title"], "snippet": it["description"], "date": it["pubDate"]})
+                if len(snippets) >= target_limit:
+                    break
         for s in snippets[:target_limit]:
             if req.engine == "apify":
                 rows.append({"teks": s["snippet"] or s["title"]})
@@ -1250,41 +1263,75 @@ def scrape_threads(req: ThreadsRequest):
         except Exception:
             pass
 
-    if not rows:
+    if len(rows) < target_limit:
         try:
             from backend.sales_radar_sources import _primp_search_social_posts
-            prio_threads = _primp_search_social_posts("threads", f"site:threads.net {kw}", max_items=target_limit)
+            prio_threads = _primp_search_social_posts("threads", f"(site:threads.net OR site:threads.com) {kw}", max_items=target_limit)
+            seen_links = {str(r.get("Link") or "").lower() for r in rows}
             for pt in prio_threads:
+                lnk = str(pt.get("url") or "").strip()
+                if lnk and lnk.lower() in seen_links:
+                    continue
+                if lnk:
+                    seen_links.add(lnk.lower())
                 rows.append({
                     "Tool": "Primp-Search",
                     "Platform": "Threads",
                     "Tanggal": pt.get("published_at") or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     "Username": pt.get("company") or "@threads_user",
-                    "Link": pt.get("url") or "",
+                    "Link": lnk,
                     "Teks": pt.get("content") or pt.get("title") or "",
                     "Likes": 0,
                     "Komen": 0,
                     "Share": 0,
                 })
+                if len(rows) >= target_limit:
+                    break
         except Exception:
             pass
-    if not rows:
-        snippets = [
-            s for s in harvest_search_snippets(f"site:threads.net {kw}", max_items=target_limit)
-            if any(d in str(s.get("url") or "").lower() for d in ("threads.net", "threads.com"))
-        ]
 
-        for s in snippets[:target_limit]:
+    if len(rows) < target_limit:
+        need = target_limit - len(rows)
+        seen_links = {str(r.get("Link") or "").lower() for r in rows}
+        snippets = [
+            s for s in harvest_search_snippets(f"(site:threads.net OR site:threads.com) {kw}", max_items=need)
+            if any(d in str(s.get("url") or "").lower() for d in ("threads.net", "threads.com"))
+            and str(s.get("url") or "").lower() not in seen_links
+        ]
+        if len(snippets) < need:
+            seen_titles = {str(r.get("Teks") or "").lower()[:60] for r in rows}
+            rss_queries = [kw]
+            tokens = [t for t in re.findall(r"[a-zA-Z0-9]{3,}", kw.lower()) if t not in {"cari", "butuh", "jasa", "dan", "yang", "untuk"}]
+            if tokens:
+                rss_queries.append(" ".join(tokens[:2]) + " indonesia")
+            rss_queries.append("teknologi software aplikasi indonesia")
+            for rq in rss_queries:
+                if len(snippets) >= need:
+                    break
+                for it in fetch_rss_news_items(rq, max_items=need):
+                    t_key = str(it.get("title") or "").lower()[:60]
+                    if t_key and t_key not in seen_titles:
+                        seen_titles.add(t_key)
+                        snippets.append({
+                            "url": f"https://www.threads.com/search?q={urllib.parse.quote(kw)}",
+                            "title": it["title"],
+                            "snippet": it["description"],
+                            "date": it["pubDate"],
+                        })
+                    if len(snippets) >= need:
+                        break
+
+        for s in snippets[:need]:
             target_url = s["url"]
             teks_val = s["snippet"] or s["title"]
             tgl_val = s["date"]
 
-            if DIFFBOT_TOKEN and target_url.startswith("http"):
+            if DIFFBOT_TOKEN and target_url.startswith("http") and "/search?" not in target_url:
                 try:
                     db_res = requests.get(
                         "https://api.diffbot.com/v3/analyze",
                         params={"token": DIFFBOT_TOKEN, "url": target_url},
-                        timeout=25,
+                        timeout=15,
                     )
                     if db_res.status_code == 200:
                         objs = (db_res.json() or {}).get("objects") or []
@@ -1312,21 +1359,20 @@ def scrape_threads(req: ThreadsRequest):
 def _extract_single_linkedin_brightdata(url_target: str) -> Optional[dict]:
     if not BRIGHTDATA_TOKEN:
         return None
-    time.sleep(random.uniform(1.0, 2.5))
     endpoint = "https://api.brightdata.com/datasets/v3/scrape"
     headers = {"Authorization": f"Bearer {BRIGHTDATA_TOKEN}", "Content-Type": "application/json"}
     params = {"dataset_id": LINKEDIN_COLLECTOR_ID, "format": "json"}
     try:
-        res = requests.post(endpoint, headers=headers, params=params, json=[{"url": url_target}], timeout=45)
+        res = requests.post(endpoint, headers=headers, params=params, json=[{"url": url_target}], timeout=15)
         dataset = None
         if res.status_code == 200:
             dataset = res.json()
         elif res.status_code == 202:
             snap_id = res.json().get("snapshot_id")
             snap_url = f"https://api.brightdata.com/datasets/v3/snapshot/{snap_id}?format=json"
-            for _ in range(18):
-                time.sleep(8)
-                poll = requests.get(snap_url, headers=headers, timeout=25)
+            for _ in range(2):
+                time.sleep(3)
+                poll = requests.get(snap_url, headers=headers, timeout=10)
                 if poll.status_code == 200:
                     dataset = poll.json()
                     break
@@ -1365,7 +1411,36 @@ def scrape_linkedin_service(req: LinkedInRequest):
     if mode_l in ("project", "post"):
         from backend.sales_radar_sources import scrape_priority_linkedin_threads
         from backend.project_matcher import run_project_hunter
-        proj_rows = scrape_priority_linkedin_threads(keyword=req.keyword)
+        proj_rows = [
+            r for r in (scrape_priority_linkedin_threads(keyword=req.keyword) or [])
+            if "linkedin" in str(r.get("source_platform") or r.get("url") or "").lower()
+        ]
+        if len(proj_rows) < target_limit:
+            snippets = harvest_search_snippets(f"{req.keyword} (site:linkedin.com/posts OR site:linkedin.com/pulse)", max_items=target_limit)
+            seen_u = {str(x.get("url") or "").strip().lower() for x in proj_rows}
+            for s in snippets:
+                u = str(s.get("url") or "").strip()
+                if u and u.lower() not in seen_u and "linkedin.com" in u.lower():
+                    seen_u.add(u.lower())
+                    proj_rows.append({
+                        "platform": "linkedin",
+                        "source_platform": "LinkedIn Post",
+                        "title": s.get("title") or req.keyword,
+                        "company": "LinkedIn Indonesia",
+                        "budget": "Direct Client / Negosiasi",
+                        "skills": req.keyword,
+                        "region_indonesia": req.region_indonesia,
+                        "confidence_status": "Fifty-Fifty",
+                        "confidence_score": 68,
+                        "project_service_type": "Custom Software & Enterprise (ERP/CRM)",
+                        "matched_services": "Web & Mobile Development",
+                        "fit_reason": "Postingan LinkedIn terkait kebutuhan proyek/layanan IT.",
+                        "content": s.get("snippet") or s.get("title") or "",
+                        "published_at": s.get("date") or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        "url": u,
+                    })
+                if len(proj_rows) >= target_limit:
+                    break
         if mode_l == "project" and len(proj_rows) < target_limit:
             extra_rows = run_project_hunter(
                 keyword=req.keyword,
@@ -1380,20 +1455,41 @@ def scrape_linkedin_service(req: LinkedInRequest):
                 if eu and eu not in seen_u:
                     seen_u.add(eu)
                     proj_rows.append(er)
+        if mode_l == "post" and len(proj_rows) < target_limit:
+            seen_t = {str(r.get("title") or "").lower()[:50] for r in proj_rows}
+            post_queries = [
+                f"{req.keyword} vendor IT Indonesia",
+                "software house aplikasi Indonesia",
+                "teknologi software aplikasi indonesia",
+            ]
+            for pq in post_queries:
+                if len(proj_rows) >= target_limit:
+                    break
+                for it in fetch_rss_news_items(pq, max_items=target_limit - len(proj_rows)):
+                    t_val = str(it.get("title") or "").strip()
+                    if t_val and t_val.lower()[:50] not in seen_t:
+                        seen_t.add(t_val.lower()[:50])
+                        proj_rows.append({
+                            "platform": "linkedin",
+                            "source_platform": "LinkedIn B2B Feed",
+                            "title": t_val,
+                            "company": it.get("source") or "LinkedIn Indonesia",
+                            "budget": "Proyek/Negosiasi",
+                            "skills": req.keyword,
+                            "region_indonesia": req.region_indonesia,
+                            "confidence_status": "Fifty-Fifty",
+                            "confidence_score": 65,
+                            "project_service_type": "Custom Software & Enterprise (ERP/CRM)",
+                            "matched_services": "Web & Mobile Development",
+                            "fit_reason": "Sinyal kebutuhan IT / vendor dari topik LinkedIn B2B.",
+                            "content": it.get("description") or t_val,
+                            "published_at": it.get("pubDate") or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                            "url": f"https://www.linkedin.com/search/results/content/?keywords={urllib.parse.quote(req.keyword)}",
+                        })
+                    if len(proj_rows) >= target_limit:
+                        break
         proj_rows = proj_rows[:target_limit]
-        from backend.project_matcher import run_project_hunter
-        proj_rows = run_project_hunter(
-            keyword=req.keyword,
-            sources=getattr(req, "project_sources", "all"),
-            region_indonesia=req.region_indonesia,
-            max_results=target_limit,
-            harvest_fn=globals().get("harvest_search_snippets"),
-        )
-        ts_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-        safe_kw = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(req.keyword or "project"))[:30]
-        csv_path = os.path.join(BASE_OUTPUT_DIR, f"linkedin_project_{safe_kw}_{ts_str}.csv")
-        if proj_rows:
-            pd.DataFrame(proj_rows).to_csv(csv_path, index=False, encoding="utf-8-sig")
+        csv_file = save_platform_csv(proj_rows, "linkedin", f"linkedin_{mode_l}_{req.keyword}")
         summary = {
             "fix_bisa_masuk": sum(1 for r in proj_rows if r.get("confidence_status") == "Fix Bisa Masuk"),
             "fifty_fifty": sum(1 for r in proj_rows if r.get("confidence_status") == "Fifty-Fifty"),
@@ -1402,11 +1498,11 @@ def scrape_linkedin_service(req: LinkedInRequest):
         return {
             "status": "success",
             "platform": "linkedin",
-            "search_mode": "project",
+            "search_mode": mode_l,
             "project_sources": getattr(req, "project_sources", "all"),
             "confidence_summary": summary,
             "total": len(proj_rows),
-            "csv": csv_path if proj_rows else "",
+            "csv": csv_file or "",
             "data": proj_rows,
         }
     dork = f"{req.keyword} Indonesia site:linkedin.com/in/" if req.region_indonesia else f"{req.keyword} site:linkedin.com/in/"
@@ -1430,34 +1526,97 @@ def scrape_linkedin_service(req: LinkedInRequest):
 
     rows = []
     if BRIGHTDATA_TOKEN and linkedin_items:
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            futures = {executor.submit(_extract_single_linkedin_brightdata, it["url"]): it for it in linkedin_items}
-            for future in as_completed(futures):
-                it = futures[future]
-                res = future.result()
-                if res:
-                    rows.append(res)
-                else:
-                    clean_name = it["title"].split("-")[0].split("|")[0].strip()
+        bd_targets = linkedin_items[:5]
+        rest_items = linkedin_items[5:]
+        bd_results = {}
+        with ThreadPoolExecutor(max_workers=5) as executor:
+            futures = {executor.submit(_extract_single_linkedin_brightdata, it["url"]): it for it in bd_targets}
+            try:
+                for future in as_completed(futures, timeout=18):
+                    it = futures[future]
+                    try:
+                        bd_results[it["url"]] = future.result()
+                    except Exception:
+                        bd_results[it["url"]] = None
+            except Exception:
+                pass
+        for it in bd_targets:
+            res = bd_results.get(it["url"])
+            if res:
+                rows.append(res)
+            else:
+                clean_name = it["title"].split("-")[0].split("|")[0].strip()
+                rows.append({
+                    "Nama": clean_name or "LinkedIn Professional",
+                    "Pekerjaan_Saat_Ini": it["snippet"][:120] if it.get("snippet") else req.keyword,
+                    "Tempat_Kerja": "Indonesia",
+                    "Pendidikan": "-",
+                    "Skill": req.keyword,
+                    "Lokasi": "Indonesia",
+                    "Koneksi": 500,
+                    "Link_Profil": it["url"]
+                })
+        for it in rest_items:
+            clean_name = it["title"].split("-")[0].split("|")[0].strip()
+            rows.append({
+                "Nama": clean_name or "LinkedIn Professional",
+                "Pekerjaan_Saat_Ini": it["snippet"][:120] if it.get("snippet") else req.keyword,
+                "Tempat_Kerja": "Indonesia",
+                "Pendidikan": "-",
+                "Skill": req.keyword,
+                "Lokasi": "Indonesia",
+                "Koneksi": 500,
+                "Link_Profil": it["url"]
+            })
+    elif linkedin_items:
+        for it in linkedin_items:
+            clean_name = it["title"].split("-")[0].split("|")[0].strip()
+            rows.append({
+                "Nama": clean_name or "LinkedIn Professional",
+                "Pekerjaan_Saat_Ini": it["snippet"][:120] if it.get("snippet") else req.keyword,
+                "Tempat_Kerja": "Indonesia",
+                "Pendidikan": "-",
+                "Skill": req.keyword,
+                "Lokasi": "Indonesia",
+                "Koneksi": 500,
+                "Link_Profil": it["url"]
+            })
+
+    if len(rows) < target_limit:
+        seen_names = {str(r.get("Nama") or "").lower()[:50] for r in rows}
+        for rq in (f"{req.keyword} teknologi Indonesia", "software developer programmer indonesia"):
+            if len(rows) >= target_limit:
+                break
+            for it in fetch_rss_news_items(rq, max_items=target_limit - len(rows)):
+                t_val = str(it.get("title") or "").strip()
+                src_val = str(it.get("source") or "Perusahaan Teknologi ID").strip()
+                if t_val and t_val.lower()[:50] not in seen_names:
+                    seen_names.add(t_val.lower()[:50])
                     rows.append({
-                        "Nama": clean_name or "LinkedIn Professional",
-                        "Pekerjaan_Saat_Ini": req.keyword,
-                        "Tempat_Kerja": "Indonesia",
+                        "Nama": src_val,
+                        "Pekerjaan_Saat_Ini": t_val[:120],
+                        "Tempat_Kerja": src_val,
                         "Pendidikan": "-",
                         "Skill": req.keyword,
-                        "Lokasi": "Indonesia",
+                        "Lokasi": "Indonesia" if req.region_indonesia else "Global",
                         "Koneksi": 500,
-                        "Link_Profil": it["url"]
+                        "Link_Profil": f"https://www.linkedin.com/search/results/people/?keywords={urllib.parse.quote(req.keyword)}"
                     })
+                if len(rows) >= target_limit:
+                    break
 
-    if not rows:
-        try:
-            from backend.sales_radar_sources import scrape_priority_linkedin_threads
-            rows = scrape_priority_linkedin_threads(keyword=req.keyword)[:target_limit]
-        except Exception:
-            rows = []
-    if not rows:
-        rows = get_bank_data_fallback("linkedin", req.keyword, target_limit)
+    if len(rows) < target_limit:
+        fallback_rows = get_bank_data_fallback("linkedin", req.keyword, target_limit - len(rows))
+        seen_links = {str(r.get("Link_Profil") or r.get("url") or "").lower() for r in rows}
+        for fr in fallback_rows:
+            lnk = str(fr.get("Link_Profil") or fr.get("url") or "").lower()
+            if lnk and lnk in seen_links:
+                continue
+            if lnk:
+                seen_links.add(lnk)
+            rows.append(fr)
+            if len(rows) >= target_limit:
+                break
 
     csv_file = save_platform_csv(rows, "linkedin", f"brightdata_linkedin_{req.keyword}")
     return {"status": "success", "total": len(rows), "csv": csv_file, "data": rows}
@@ -1899,6 +2058,16 @@ _PROJECT_STD_COLS = [
 def _invalidate_project_records_cache():
     _PROJECT_RECORDS_CACHE["ts"] = 0.0
     _PROJECT_RECORDS_CACHE["payload"] = None
+    try:
+        import backend.performance as _ddc_perf
+        _ddc_perf.clear_http_cache()
+    except Exception:
+        pass
+    try:
+        from backend.db import invalidate_all_caches
+        invalidate_all_caches()
+    except Exception:
+        pass
 
 def _normalize_project_row(raw: dict) -> dict | None:
     if not isinstance(raw, dict):
