@@ -1192,10 +1192,15 @@ let currentTab = 'supabase';
                     if (el) el.innerText = val ?? 0;
                 });
 
-                document.getElementById('kpi-raw').innerText = wh.raw_data ?? 0;
-                document.getElementById('kpi-news').innerText = wh.news_articles ?? 0;
-                document.getElementById('kpi-kw').innerText = (wh.keywords ?? 0) + (wh.trend_snapshots ?? 0);
-                document.getElementById('kpi-social').innerText = (wh.social_posts ?? 0) + (wh.social_accounts ?? 0) + (wh.sentiment_results ?? 0);
+                const _kpiNews = wh.news_articles ?? 0;
+                const _kpiKw = (wh.keywords ?? 0) + (wh.trend_snapshots ?? 0);
+                const _kpiSocial = (wh.social_posts ?? 0) + (wh.social_accounts ?? 0) + (wh.sentiment_results ?? 0);
+                const _projEl = document.getElementById('kpi-project-hunter');
+                const _kpiProj = wh.job_opportunities ?? wh.project_opportunities ?? wh.project_hunter ?? (_projEl ? (parseInt(String(_projEl.innerText || '0').replace(/\D/g, ''), 10) || 0) : 0);
+                document.getElementById('kpi-raw').innerText = _kpiNews + _kpiKw + _kpiSocial + _kpiProj;
+                document.getElementById('kpi-news').innerText = _kpiNews;
+                document.getElementById('kpi-kw').innerText = _kpiKw;
+                document.getElementById('kpi-social').innerText = _kpiSocial;
 
                 return { status: realStatus, rows: realRows };
             } catch (e) {
@@ -4411,10 +4416,14 @@ window.addEventListener('DOMContentLoaded', () => {
             setTxt("cron-next", sc.next_run_wib || "-");
             setTxt("cron-status", (sc.last_execution || {}).status || "idle");
 
-            setTxt("kpi-raw", wh.raw_data || 0);
-            setTxt("kpi-news", wh.news_articles || 0);
-            setTxt("kpi-kw", (wh.keywords || 0) + (wh.trend_snapshots || 0));
-            setTxt("kpi-social", (wh.social_posts || 0) + (wh.social_accounts || 0));
+            const _anNews = wh.news_articles || 0;
+            const _anKw = (wh.keywords || 0) + (wh.trend_snapshots || 0);
+            const _anSocial = (wh.social_posts || 0) + (wh.social_accounts || 0) + (wh.sentiment_results || 0);
+            const _anProj = wh.job_opportunities || wh.project_opportunities || wh.project_hunter || 0;
+            setTxt("kpi-raw", _anNews + _anKw + _anSocial + _anProj);
+            setTxt("kpi-news", _anNews);
+            setTxt("kpi-kw", _anKw);
+            setTxt("kpi-social", _anSocial);
 
             const an = resAn.analytics || {};
             BASE_ANALYTICS = an;
@@ -5042,3 +5051,27 @@ window.addEventListener('DOMContentLoaded', () => {
             window.refreshTelemetry.__hasProjKpi = true;
         }
     })();
+
+// Sinkronkan kartu TOTAL_DATA (#kpi-raw) setiap kali #kpi-project-hunter ter-update
+(function bindTotalDataKpiObserver() {
+    const syncTotal = () => {
+        const num = (id) => {
+            const el = document.getElementById(id);
+            return el ? (parseInt(String(el.innerText || el.textContent || '0').replace(/\D/g, ''), 10) || 0) : 0;
+        };
+        const sum = num('kpi-news') + num('kpi-kw') + num('kpi-social') + num('kpi-project-hunter');
+        const rawEl = document.getElementById('kpi-raw');
+        if (rawEl && sum > 0) rawEl.innerText = sum;
+    };
+    const attach = () => {
+        const projEl = document.getElementById('kpi-project-hunter');
+        if (!projEl) return;
+        new MutationObserver(syncTotal).observe(projEl, { childList: true, characterData: true, subtree: true });
+        syncTotal();
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', attach);
+    } else {
+        attach();
+    }
+})();
