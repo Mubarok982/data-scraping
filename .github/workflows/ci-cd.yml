@@ -65,11 +65,27 @@ jobs:
           test -n "${SONAR_HOST_URL:-}" || { echo "ERROR: SONAR_HOST_URL kosong di Infisical"; exit 1; }
           printf 'SONAR_TOKEN=%s\nSONAR_HOST_URL=%s\n' "$SONAR_TOKEN" "$SONAR_HOST_URL" >> "$GITHUB_ENV"
 
-      - name: Install unzip
+      - name: Install runner dependencies
+        shell: bash
         run: |
-          if ! command -v unzip >/dev/null 2>&1; then
-            sudo dnf install -y unzip
+          if command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y curl tar unzip grep
+          elif command -v dnf >/dev/null 2>&1; then
+            sudo dnf install -y curl tar unzip grep
+          elif command -v yum >/dev/null 2>&1; then
+            sudo yum install -y curl tar unzip grep
+          elif command -v apk >/dev/null 2>&1; then
+            sudo apk add --no-cache curl tar unzip grep
+          elif command -v pacman >/dev/null 2>&1; then
+            sudo pacman -Sy --noconfirm curl tar unzip grep
+          elif command -v zypper >/dev/null 2>&1; then
+            sudo zypper --non-interactive install curl tar unzip grep
+          else
+            echo "ERROR: No supported package manager found"
+            exit 1
           fi
+          command -v curl tar unzip grep >/dev/null
 
       - name: SonarQube scan
         uses: SonarSource/sonarqube-scan-action@v6
@@ -115,6 +131,28 @@ jobs:
           context: .
           push: true
           tags: ${{ env.IMAGE }}
+
+      - name: Install runner dependencies
+        shell: bash
+        run: |
+          if command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y curl tar unzip grep
+          elif command -v dnf >/dev/null 2>&1; then
+            sudo dnf install -y curl tar unzip grep
+          elif command -v yum >/dev/null 2>&1; then
+            sudo yum install -y curl tar unzip grep
+          elif command -v apk >/dev/null 2>&1; then
+            sudo apk add --no-cache curl tar unzip grep
+          elif command -v pacman >/dev/null 2>&1; then
+            sudo pacman -Sy --noconfirm curl tar unzip grep
+          elif command -v zypper >/dev/null 2>&1; then
+            sudo zypper --non-interactive install curl tar unzip grep
+          else
+            echo "ERROR: No supported package manager found"
+            exit 1
+          fi
+          command -v curl tar unzip grep >/dev/null
 
       - name: Fetch environment from Infisical
         shell: bash
