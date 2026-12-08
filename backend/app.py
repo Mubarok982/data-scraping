@@ -2320,14 +2320,14 @@ def load_all_project_records(limit: int = 5000, force: bool = False) -> dict:
     merged.sort(key=lambda x: (str(x.get("published_at") or ""), int(x.get("confidence_score") or 0)), reverse=True)
     final_rows = merged[:limit]
     summary = {
-        "fix_bisa_masuk": sum(1 for r in final_rows if r.get("confidence_status") == "Fix Bisa Masuk"),
-        "fifty_fifty": sum(1 for r in final_rows if r.get("confidence_status") == "Fifty-Fifty"),
-        "tidak_bisa": sum(1 for r in final_rows if r.get("confidence_status") == "Tidak Bisa"),
+        "fix_bisa_masuk": sum(1 for r in merged if r.get("confidence_status") == "Fix Bisa Masuk"),
+        "fifty_fifty": sum(1 for r in merged if r.get("confidence_status") == "Fifty-Fifty"),
+        "tidak_bisa": sum(1 for r in merged if r.get("confidence_status") == "Tidak Bisa"),
     }
     payload = {
         "status": "success",
         "platform": "project_hunter",
-        "total": len(final_rows),
+        "total": len(merged),
         "limit_used": limit,
         "sources_meta": {"csv_files": csv_files_read, "db_rows_added": db_rows_read},
         "confidence_summary": summary,

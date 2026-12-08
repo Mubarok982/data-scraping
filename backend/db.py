@@ -1326,10 +1326,10 @@ SELECT json_build_object(
     ), '[]'::json),
     'sentiment_summary', (
         SELECT json_build_object(
-            'positive', COUNT(*) FILTER (WHERE sent = 'positive')::int,
-            'neutral', COUNT(*) FILTER (WHERE sent = 'neutral')::int,
-            'negative', COUNT(*) FILTER (WHERE sent = 'negative')::int
-        ) FROM scored
+            'positive', COUNT(*) FILTER (WHERE LOWER(COALESCE(sentiment, '')) IN ('positive', 'positif'))::int,
+            'neutral', COUNT(*) FILTER (WHERE LOWER(COALESCE(sentiment, '')) IN ('neutral', 'netral'))::int,
+            'negative', COUNT(*) FILTER (WHERE LOWER(COALESCE(sentiment, '')) IN ('negative', 'negatif'))::int
+        ) FROM analytics.sentiment_results
     ),
     'platform_share', (
         SELECT json_build_object(

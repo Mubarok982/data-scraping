@@ -1193,8 +1193,8 @@ let currentTab = 'supabase';
                 });
 
                 const _kpiNews = wh.news_articles ?? 0;
-                const _kpiKw = (wh.keywords ?? 0) + (wh.trend_snapshots ?? 0);
-                const _kpiSocial = (wh.social_posts ?? 0) + (wh.sentiment_results ?? 0);
+                const _kpiKw = wh.keywords ?? 0;
+                const _kpiSocial = wh.social_posts ?? 0;
                 const _projEl = document.getElementById('kpi-project-hunter');
                 const _kpiProj = wh.job_opportunities ?? wh.project_opportunities ?? wh.project_hunter ?? (_projEl ? (parseInt(String(_projEl.innerText || '0').replace(/\D/g, ''), 10) || 0) : 0);
                 document.getElementById('kpi-raw').innerText = _kpiNews + _kpiKw + _kpiSocial + _kpiProj;
@@ -2388,7 +2388,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         __projectHistoryPromise = (async () => {
             try {
-                const resp = await fetch('/api/v1/project/records?limit=500' + (force ? '&refresh=true' : ''));
+                const resp = await fetch('/api/v1/project/records?limit=50000' + (force ? '&refresh=true' : ''));
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 const payload = await resp.json();
                 const histRows = Array.isArray(payload.data) ? payload.data : [];
@@ -3410,7 +3410,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const statusEl = document.getElementById("status-text");
         if (statusEl) statusEl.textContent = "Memuat data peluang project dari server...";
         try {
-            const resp = await fetch("/api/v1/project/records?limit=500");
+            const resp = await fetch("/api/v1/project/records?limit=50000");
             if (!resp.ok) throw new Error("HTTP " + resp.status);
             const json = await resp.json();
             const rows = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.records) ? json.records : []);
@@ -4417,8 +4417,8 @@ window.addEventListener('DOMContentLoaded', () => {
             setTxt("cron-status", (sc.last_execution || {}).status || "idle");
 
             const _anNews = wh.news_articles || 0;
-            const _anKw = (wh.keywords || 0) + (wh.trend_snapshots || 0);
-            const _anSocial = (wh.social_posts || 0) + (wh.sentiment_results || 0);
+            const _anKw = wh.keywords || 0;
+            const _anSocial = wh.social_posts || 0;
             const _anProj = wh.job_opportunities || wh.project_opportunities || wh.project_hunter || 0;
             setTxt("kpi-raw", _anNews + _anKw + _anSocial + _anProj);
             setTxt("kpi-news", _anNews);
@@ -5029,7 +5029,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 }
             } catch (_) {}
             try {
-                const r2 = await fetch("/api/v1/project/records?limit=500");
+                const r2 = await fetch("/api/v1/project/records?limit=50000");
                 if (r2.ok) {
                     const d2 = await r2.json();
                     el.textContent = String(d2?.total ?? (Array.isArray(d2?.data) ? d2.data.length : 0));
@@ -5055,7 +5055,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // Sumber tunggal PROJECT_HUNTER: samakan langsung dengan endpoint halaman Project
 (function unifyProjectHunterCardSource() {
-    const PROJECT_ENDPOINT = '/api/v1/project/records?limit=500';
+    const PROJECT_ENDPOINT = '/api/v1/project/records?limit=50000';
     let latestUnifiedProjectCount = null;
 
     const applyUnifiedCounts = (count) => {
