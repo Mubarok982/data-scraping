@@ -4,12 +4,12 @@ const API_BASE = 'http://192.168.2.112:7860'.replace(/\/+$/, '');
 const runStartedAt = new Date().toISOString();
 
 // Kuota seimbang lintas domain:
-// - Berita: ~240 baris (6 topik x 40)
+// - Berita: dibatasi ~200-250 baris total (4 topik x limit 8 per portal, tidak tembus 1.000+)
 // - Keyword/Trend: ~240 baris (6 topik x 40)
-// - Sosmed: ~600 baris merata (~100 per platform: IG, FB, TT, X, Threads, LinkedIn)
-// - Project Hunter: 8 query beragam lintas sumber (hindari duplikasi SPSE/SIRUP)
+// - Sosmed: target ~100 baris bersih per platform (5 query x 25 = 125 kuota per platform)
+// - Project Hunter: 12 variasi query lintas sumber (LPSE, SiRUP, BUMN, Projects.co.id)
 const LIMITS = {
-  berita: 40,
+  berita: 8,
   keyword: 40,
   instagram: 25,
   facebook: 25,
@@ -20,17 +20,14 @@ const LIMITS = {
 };
 
 const KEYWORDS = {
-  // 6 topik bisnis, teknologi, digitalisasi, & ekonomi RI agar seimbang dengan sosmed
+  // 4 topik inti (limit 8 per query agar total gabungan portal tetap ~200-250 baris)
   berita: [
     'ekonomi digital indonesia',
     'startup teknologi AI indonesia',
-    'transformasi digital BUMN pemerintahan',
-    'keamanan siber data indonesia',
-    'pengadaan sistem informasi pemerintah',
-    'industri perangkat lunak indonesia',
+    'transformasi digital pemerintahan BUMN',
+    'keamanan siber sistem informasi',
   ],
 
-  // Keyword & Trend agar kartu KW_&_TRENDS ikut ter-update otomatis setiap 8 jam
   keyword: [
     'software house indonesia',
     'jasa pembuatan aplikasi',
@@ -40,11 +37,13 @@ const KEYWORDS = {
     'cyber security indonesia',
   ],
 
+  // 5 query x 25 = 125 kuota -> target ~100 baris bersih per platform
   instagram: [
     'teknologiindonesia',
     'startupindonesia',
     'digitalisasi',
     'softwarehouseindonesia',
+    'programmerindonesia',
   ],
 
   facebook: [
@@ -52,6 +51,7 @@ const KEYWORDS = {
     'cari vendor aplikasi website',
     'software house indonesia',
     'transformasi digital umkm',
+    'jasa pembuatan sistem informasi',
   ],
 
   tiktok: [
@@ -59,6 +59,7 @@ const KEYWORDS = {
     'codingindonesia',
     'startupindonesia',
     'digitalisasiindonesia',
+    'belajarprogramming',
   ],
 
   twitter: [
@@ -66,35 +67,39 @@ const KEYWORDS = {
     'startup digital indonesia',
     'cari vendor aplikasi',
     'transformasi digital',
+    'software engineer indonesia',
   ],
 
-  // Sinyal Priority Project & Tech Discussion dari Threads
   threads: [
     'cari vendor aplikasi',
     'butuh software house',
     'jasa pembuatan website aplikasi',
     'software developer indonesia',
+    'teknologi AI indonesia',
   ],
 
-  // Sinyal Priority Project & Tech Talent dari LinkedIn (campuran post & profile)
   linkedin: [
     'cari vendor software house',
     'butuh vendor aplikasi',
     'Backend Developer',
     'Fullstack Software Engineer',
+    'IT Project Manager Indonesia',
   ],
 };
 
-// Variasikan keyword antar sumber agar tidak menumpuk duplikat paket yang sama
 const PROJECT_JOBS = [
-  { keyword: 'sistem informasi', project_sources: 'lpse', max_results: 35 },
-  { keyword: 'aplikasi web', project_sources: 'lpse', max_results: 35 },
-  { keyword: 'dashboard data', project_sources: 'sirup', max_results: 35 },
-  { keyword: 'integrasi erp', project_sources: 'sirup', max_results: 35 },
-  { keyword: 'keamanan siber', project_sources: 'bumn', max_results: 30 },
-  { keyword: 'aplikasi mobile', project_sources: 'projects_coid', max_results: 30 },
-  { keyword: 'software developer', project_sources: 'all', max_results: 35 },
-  { keyword: 'digitalisasi portal', project_sources: 'all', max_results: 35 },
+  { keyword: 'sistem informasi', project_sources: 'lpse', max_results: 40 },
+  { keyword: 'aplikasi web', project_sources: 'lpse', max_results: 40 },
+  { keyword: 'pengembangan aplikasi', project_sources: 'sirup', max_results: 40 },
+  { keyword: 'dashboard data', project_sources: 'sirup', max_results: 40 },
+  { keyword: 'integrasi erp', project_sources: 'sirup', max_results: 40 },
+  { keyword: 'keamanan siber', project_sources: 'bumn', max_results: 40 },
+  { keyword: 'aplikasi mobile android', project_sources: 'projects_coid', max_results: 40 },
+  { keyword: 'pembuatan website', project_sources: 'projects_coid', max_results: 40 },
+  { keyword: 'software developer', project_sources: 'all', max_results: 45 },
+  { keyword: 'digitalisasi portal', project_sources: 'all', max_results: 45 },
+  { keyword: 'data analytics big data', project_sources: 'all', max_results: 45 },
+  { keyword: 'jasa konsultansi it', project_sources: 'all', max_results: 45 },
 ];
 
 function uniqueKeywords(list) {

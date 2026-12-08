@@ -264,7 +264,7 @@ def run_batch_1000_rows(trigger_source: str = "cron_8h") -> dict:
         for top in news_topics:
             if breakdown['berita'] >= 200 or total_collected >= TARGET_ROWS_PER_RUN:
                 break
-            res = scrape_berita_kombine(BeritaBaseRequest(keyword_or_url=top, max_results=40))
+            res = scrape_berita_kombine(BeritaBaseRequest(keyword_or_url=top, max_results=10))
             cnt = res.get("total", 0)
             breakdown["berita"] += cnt
             total_collected += cnt

@@ -514,16 +514,17 @@ def ingest_dataset_to_supabase(
                                     (article_id, tag_id)
                                 )
 
-                            # analytics.sentiment_results (selalu terisi untuk setiap artikel)
-                            # s_label, s_conf = classify_sentiment(f"{title} {content}", r.get("sentimen_diffbot"))
-                            # cur.execute(
-                                # """
-                                # INSERT INTO analytics.sentiment_results
-                                    # (entity_type, entity_id, model_name, sentiment, confidence, metadata)
-                                # VALUES ('news_article', %s, %s, %s, %s, %s)
-                                # """,
-                                # (article_id, f"{tool}_sentiment", s_label, s_conf, Json({"source": source_code}))
-                            # )
+                            # analytics.sentiment_results (baseline auto-sentimen conflict-safe; ggai-v1.0 selalu menang via analyzed_at terbaru)
+                            s_label, s_conf = classify_sentiment(f"{title} {content}", r.get("sentimen_diffbot"))
+                            cur.execute(
+                                """
+                                INSERT INTO analytics.sentiment_results
+                                    (entity_type, entity_id, model_name, sentiment, confidence, metadata, analyzed_at)
+                                VALUES ('news_article', %s, 'ddc-auto-v1', %s, %s, %s, COALESCE(%s, now()) - interval '1 minute')
+                                ON CONFLICT (entity_type, entity_id, model_name) DO NOTHING
+                                """,
+                                (article_id, s_label, s_conf, Json({"source": source_code, "auto": True}), pub_at)
+                            )
 
                         elif category in ("keyword", "trending", "keyword_trending"):
                             kw_text = str(r.get("Query") or r.get("keyword") or r.get("judul") or "").strip()
@@ -722,16 +723,17 @@ def ingest_dataset_to_supabase(
                                     (post_id, ht_id)
                                 )
 
-                            # social.comments & analytics.sentiment_results (untuk post & comment)
-                            # s_post_label, s_post_conf = classify_sentiment(teks)
-                            # cur.execute(
-                                # """
-                                # INSERT INTO analytics.sentiment_results
-                                    # (entity_type, entity_id, model_name, sentiment, confidence)
-                                # VALUES ('social_post', %s, %s, %s, %s)
-                                # """,
-                                # (post_id, f"{tool}_social_sentiment", s_post_label, s_post_conf)
-                            # )
+                            # analytics.sentiment_results (baseline auto-sentimen conflict-safe; ggai-v1.0 tetap prioritas terbaru)
+                            s_post_label, s_post_conf = classify_sentiment(teks)
+                            cur.execute(
+                                """
+                                INSERT INTO analytics.sentiment_results
+                                    (entity_type, entity_id, model_name, sentiment, confidence, metadata, analyzed_at)
+                                VALUES ('social_post', %s, 'ddc-auto-v1', %s, %s, %s, COALESCE(%s, now()) - interval '1 minute')
+                                ON CONFLICT (entity_type, entity_id, model_name) DO NOTHING
+                                """,
+                                (post_id, s_post_label, s_post_conf, Json({"platform": category, "auto": True}), pub_at)
+                            )
 
                             comment_text = str(
                                 r.get("top_comment") or r.get("comment_text") or r.get("komentar")
@@ -1521,6 +1523,104 @@ def invalidate_all_caches():
         pass
 
 
+def backfill_missing_sentiments(batch_limit: int = 30000) -> dict:
+    """Mengisi baseline sentimen (ddc-auto-v1) untuk artikel berita & postingan sosmed yang belum punya sentimen."""
+    conn = get_conn()
+    if not conn:
+        return {"connected": False, "inserted_news": 0, "inserted_social": 0}
+    inserted_news = 0
+    inserted_social = 0
+    pos_arr = list(POS_CUES)
+    neg_arr = list(NEG_CUES)
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    WITH target AS (
+                        SELECT a.id,
+                               LOWER(LEFT(COALESCE(a.title, '') || ' ' || COALESCE(a.summary, ''), 600)) AS txt,
+                               COALESCE(a.published_at, a.created_at, now()) - interval '1 minute' AS ts
+                        FROM news.articles a
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM analytics.sentiment_results sr
+                            WHERE sr.entity_type = 'news_article' AND sr.entity_id = a.id
+                        )
+                        LIMIT %s
+                    ),
+                    scored AS (
+                        SELECT id, ts,
+                               (SELECT COUNT(*) FROM unnest(%s::text[]) pw WHERE POSITION(pw IN txt) > 0) AS pc,
+                               (SELECT COUNT(*) FROM unnest(%s::text[]) nw WHERE POSITION(nw IN txt) > 0) AS nc
+                        FROM target
+                    )
+                    INSERT INTO analytics.sentiment_results
+                        (entity_type, entity_id, model_name, sentiment, confidence, metadata, analyzed_at)
+                    SELECT
+                        'news_article',
+                        id,
+                        'ddc-auto-v1',
+                        CASE WHEN pc > nc THEN 'positive' WHEN nc > pc THEN 'negative' ELSE 'neutral' END,
+                        CASE WHEN pc > nc THEN LEAST(0.60 + pc * 0.08, 0.98)
+                             WHEN nc > pc THEN LEAST(0.60 + nc * 0.08, 0.98)
+                             ELSE 0.70 END,
+                        '{"auto": true, "backfill": true}'::jsonb,
+                        ts
+                    FROM scored
+                    ON CONFLICT (entity_type, entity_id, model_name) DO NOTHING
+                    """,
+                    (batch_limit, pos_arr, neg_arr),
+                )
+                inserted_news = cur.rowcount or 0
+
+                cur.execute(
+                    """
+                    WITH target AS (
+                        SELECT p.id,
+                               LOWER(LEFT(COALESCE(p.content, ''), 600)) AS txt,
+                               COALESCE(p.published_at, p.created_at, now()) - interval '1 minute' AS ts
+                        FROM social.posts p
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM analytics.sentiment_results sr
+                            WHERE sr.entity_type = 'social_post' AND sr.entity_id = p.id
+                        )
+                        LIMIT %s
+                    ),
+                    scored AS (
+                        SELECT id, ts,
+                               (SELECT COUNT(*) FROM unnest(%s::text[]) pw WHERE POSITION(pw IN txt) > 0) AS pc,
+                               (SELECT COUNT(*) FROM unnest(%s::text[]) nw WHERE POSITION(nw IN txt) > 0) AS nc
+                        FROM target
+                    )
+                    INSERT INTO analytics.sentiment_results
+                        (entity_type, entity_id, model_name, sentiment, confidence, metadata, analyzed_at)
+                    SELECT
+                        'social_post',
+                        id,
+                        'ddc-auto-v1',
+                        CASE WHEN pc > nc THEN 'positive' WHEN nc > pc THEN 'negative' ELSE 'neutral' END,
+                        CASE WHEN pc > nc THEN LEAST(0.60 + pc * 0.08, 0.98)
+                             WHEN nc > pc THEN LEAST(0.60 + nc * 0.08, 0.98)
+                             ELSE 0.70 END,
+                        '{"auto": true, "backfill": true}'::jsonb,
+                        ts
+                    FROM scored
+                    ON CONFLICT (entity_type, entity_id, model_name) DO NOTHING
+                    """,
+                    (batch_limit, pos_arr, neg_arr),
+                )
+                inserted_social = cur.rowcount or 0
+        invalidate_all_caches()
+        return {"connected": True, "inserted_news": inserted_news, "inserted_social": inserted_social}
+    except Exception as e:
+        return {"connected": True, "error": str(e), "inserted_news": inserted_news, "inserted_social": inserted_social}
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
 # === UNIVERSAL AUTO INGEST ENGINE ===
 import hashlib as _hashlib
 import uuid as _uuid
@@ -1767,7 +1867,7 @@ def cleanup_raw_data_auto(retention_days: int = 7, max_staging_rows: int = 25000
 
             # 2. Hapus data sampah (KBBI, cari.co, Google News nyasar ke sosmed/project, payload kosong)
             if "payload" in cols:
-                cur.execute("""
+                cur.execute(r"""
                     DELETE FROM scraper.raw_data
                     WHERE payload IS NULL
                        OR payload::text IN ('{}', 'null', '')

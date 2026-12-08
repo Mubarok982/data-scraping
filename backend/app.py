@@ -622,6 +622,7 @@ class TrendingRequest(BaseModel):
 class BeritaBaseRequest(BaseModel):
     keyword_or_url: str = "prabowo"
     max_results: int = Field(default=10, ge=1)
+    save_csv: bool = True
 
 
 class FacebookRequest(BaseModel):
@@ -815,7 +816,7 @@ def scrape_berita_newsdata(req: BeritaBaseRequest):
                 "link": item["link"]
             })
 
-    csv_file = save_platform_csv(rows, "berita", f"newsdata_berita_{req.keyword_or_url}")
+    csv_file = save_platform_csv(rows, "berita", f"newsdata_berita_{req.keyword_or_url}") if getattr(req, "save_csv", True) else None
     return {"status": "success", "total": len(rows), "csv": csv_file, "data": rows}
 
 
@@ -889,7 +890,9 @@ def scrape_berita_brightdata(req: BeritaBaseRequest):
 
 @app.post("/api/v1/berita/kombine", tags=["2. Berita"])
 def scrape_berita_kombine(req: BeritaBaseRequest):
-    base_resp = scrape_berita_newsdata(req)
+    base_resp = scrape_berita_newsdata(BeritaBaseRequest(
+        keyword_or_url=req.keyword_or_url, max_results=req.max_results, save_csv=False
+    ))
     rows = base_resp["data"]
     for r in rows:
         link = r.get("link", "")
