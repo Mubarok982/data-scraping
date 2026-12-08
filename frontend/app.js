@@ -1194,7 +1194,7 @@ let currentTab = 'supabase';
 
                 const _kpiNews = wh.news_articles ?? 0;
                 const _kpiKw = (wh.keywords ?? 0) + (wh.trend_snapshots ?? 0);
-                const _kpiSocial = (wh.social_posts ?? 0) + (wh.social_accounts ?? 0) + (wh.sentiment_results ?? 0);
+                const _kpiSocial = (wh.social_posts ?? 0) + (wh.sentiment_results ?? 0);
                 const _projEl = document.getElementById('kpi-project-hunter');
                 const _kpiProj = wh.job_opportunities ?? wh.project_opportunities ?? wh.project_hunter ?? (_projEl ? (parseInt(String(_projEl.innerText || '0').replace(/\D/g, ''), 10) || 0) : 0);
                 document.getElementById('kpi-raw').innerText = _kpiNews + _kpiKw + _kpiSocial + _kpiProj;
@@ -4418,7 +4418,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
             const _anNews = wh.news_articles || 0;
             const _anKw = (wh.keywords || 0) + (wh.trend_snapshots || 0);
-            const _anSocial = (wh.social_posts || 0) + (wh.social_accounts || 0) + (wh.sentiment_results || 0);
+            const _anSocial = (wh.social_posts || 0) + (wh.sentiment_results || 0);
             const _anProj = wh.job_opportunities || wh.project_opportunities || wh.project_hunter || 0;
             setTxt("kpi-raw", _anNews + _anKw + _anSocial + _anProj);
             setTxt("kpi-news", _anNews);
