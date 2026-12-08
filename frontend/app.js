@@ -2388,7 +2388,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
         __projectHistoryPromise = (async () => {
             try {
-                const resp = await fetch('/api/v1/project/records?limit=50000' + (force ? '&refresh=true' : ''));
+                const resp = await fetch('/api/v1/project/records?limit=5000' + (force ? '&refresh=true' : ''));
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 const payload = await resp.json();
                 const histRows = Array.isArray(payload.data) ? payload.data : [];
@@ -3410,7 +3410,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const statusEl = document.getElementById("status-text");
         if (statusEl) statusEl.textContent = "Memuat data peluang project dari server...";
         try {
-            const resp = await fetch("/api/v1/project/records?limit=50000");
+            const resp = await fetch("/api/v1/project/records?limit=5000");
             if (!resp.ok) throw new Error("HTTP " + resp.status);
             const json = await resp.json();
             const rows = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.records) ? json.records : []);
@@ -4112,7 +4112,7 @@ window.addEventListener('DOMContentLoaded', () => {
             if (page === "project" || items.length < 10) {
                 const projData = (page === "project" && Array.isArray(window.__BB_RAW_TABLE_ROWS) && window.__BB_RAW_TABLE_ROWS.length)
                     ? window.__BB_RAW_TABLE_ROWS
-                    : ((await fetch("/api/v1/project/records?limit=20").then(r => r.ok ? r.json() : null).catch(() => null))?.data || []);
+                    : ((await fetch("/api/v1/project/records?limit=5000").then(r => r.ok ? r.json() : null).catch(() => null))?.data || []);
 
                 projData
                     .filter((r) => Number(r.confidence_score) >= 75)
@@ -4889,7 +4889,7 @@ window.addEventListener('DOMContentLoaded', () => {
                     }).then(res => res.json());
                     rows = r.data || [];
                 } else {
-                    const r = await fetch("/api/v1/project/records?limit=120").then(res => res.json());
+                    const r = await fetch("/api/v1/project/records?limit=5000").then(res => res.json());
                     rows = r.data || [];
                     if (q) {
                         const ql = q.toLowerCase();
@@ -5029,7 +5029,7 @@ window.addEventListener('DOMContentLoaded', () => {
                 }
             } catch (_) {}
             try {
-                const r2 = await fetch("/api/v1/project/records?limit=50000");
+                const r2 = await fetch("/api/v1/project/records?limit=5000");
                 if (r2.ok) {
                     const d2 = await r2.json();
                     el.textContent = String(d2?.total ?? (Array.isArray(d2?.data) ? d2.data.length : 0));
@@ -5055,7 +5055,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 // Sumber tunggal PROJECT_HUNTER: samakan langsung dengan endpoint halaman Project
 (function unifyProjectHunterCardSource() {
-    const PROJECT_ENDPOINT = '/api/v1/project/records?limit=50000';
+    const PROJECT_ENDPOINT = '/api/v1/project/records?limit=5000';
     let latestUnifiedProjectCount = null;
 
     const applyUnifiedCounts = (count) => {
