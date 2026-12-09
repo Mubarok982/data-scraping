@@ -1,4 +1,4 @@
-name: CI/CD
+name: Deploy Dev
 
 on:
   pull_request:
