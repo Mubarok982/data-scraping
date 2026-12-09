@@ -7,7 +7,7 @@ from pathlib import Path
 
 _SNAPSHOT_LOCK = threading.Lock()
 _LAST_RUN_TS = 0.0
-_MIN_INTERVAL_SEC = 1800  # minimal jeda 30 menit kecuali force=True
+_MIN_INTERVAL_SEC = 1800  
 
 SNAPSHOT_CATEGORIES = (
     "berita",
