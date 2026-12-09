@@ -36,8 +36,6 @@ Platform **REST API**, **Open API**, **Data Warehouse PostgreSQL**, dan **Web In
 
 ```text
 .
-├── app.py                              # Entrypoint wrapper FastAPI + Gradio dummy (untuk Hugging Face / local run)
-├── index.html                          # Salinan HTML root fallback
 ├── requirements.txt                    # Daftar dependensi Python (FastAPI, Uvicorn, psycopg2, pandas, primp, APScheduler, dll.)
 ├── Dockerfile                          # Konfigurasi image container Python 3.12 (port 7860)
 ├── docker-compose.yml                  # Konfigurasi container produksi (ddc-app)
