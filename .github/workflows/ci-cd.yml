@@ -20,7 +20,7 @@ jobs:
     environment: dev
     runs-on:
       group: server local
-      labels: [self-hosted]
+      labels: [fedora]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
