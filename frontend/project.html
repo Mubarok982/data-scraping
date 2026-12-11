@@ -243,6 +243,45 @@
         </div>
     </div>
 
+    <!-- 2-Tier Project Switcher: Priority (LinkedIn & Threads) vs Secondary -->
+    <div class="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5" role="tablist" aria-label="Kategori Prioritas Project">
+        <button type="button" id="proj-tier-tab-priority" role="tab" aria-selected="true"
+                onclick="ddcSetProjectTier('priority')"
+                class="flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--bb-amber)] bg-[var(--bb-amber)]/15 text-left transition-colors cursor-pointer">
+            <div class="min-w-0">
+                <div class="flex items-center gap-1.5 font-mono text-[11px] font-bold text-[var(--bb-amber)]">
+                    <span>★ 1. PRIORITY</span>
+                    <span class="text-[10px] font-normal text-[var(--bb-text)]">(LINKEDIN &amp; THREADS)</span>
+                </div>
+                <div class="font-mono text-[9px] text-[var(--bb-text-muted)] truncate">
+                    Direct Social Intent · High-Touch Leads
+                </div>
+            </div>
+            <span id="proj-tier-count-priority"
+                  class="shrink-0 px-2 py-0.5 font-mono text-xs font-bold border border-[var(--bb-amber)] bg-[var(--bb-bg)] text-[var(--bb-amber)]">
+                0
+            </span>
+        </button>
+
+        <button type="button" id="proj-tier-tab-secondary" role="tab" aria-selected="false"
+                onclick="ddcSetProjectTier('secondary')"
+                class="flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:border-[var(--bb-cyan)] text-left transition-colors cursor-pointer">
+            <div class="min-w-0">
+                <div class="flex items-center gap-1.5 font-mono text-[11px] font-bold text-[var(--bb-text-muted)]" data-tier-title>
+                    <span>◈ 2. SECONDARY</span>
+                    <span class="text-[10px] font-normal">(LPSE · SIRUP · BUMN · MARKETPLACE)</span>
+                </div>
+                <div class="font-mono text-[9px] text-[var(--bb-text-dim)] truncate">
+                    Selain LinkedIn &amp; Threads · Tender Resmi &amp; Portal Freelance
+                </div>
+            </div>
+            <span id="proj-tier-count-secondary"
+                  class="shrink-0 px-2 py-0.5 font-mono text-xs font-bold border border-[var(--bb-border)] bg-[var(--bb-bg)] text-[var(--bb-text-muted)]" data-tier-badge>
+                0
+            </span>
+        </button>
+    </div>
+
     <!-- 4 Terminal Confidence KPI Cells -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-1.5">
         <div onclick="ddcQuickProjectConf('fix bisa masuk')" class="bb-kpi-cell cursor-pointer hover:border-[var(--bb-green)]">
@@ -365,11 +404,11 @@
                             <label for="proj-filter-source" class="bb-label">Filter Sumber Portal</label>
                             <select id="proj-filter-source" onchange="ddcApplyProjectAll()" class="ddc-field">
                                 <option value="">-- Semua Sumber --</option>
-                                <optgroup label="⭐ Priority Leads (Sosmed)">
+                                <optgroup data-tier-group="priority" label="⭐ Priority Leads (LinkedIn &amp; Threads)">
                                     <option value="linkedin (priority">LinkedIn (Priority Lead)</option>
                                     <option value="threads (priority">Threads (Priority Lead)</option>
                                 </optgroup>
-                                <optgroup label="Wave 1: Pemerintah &amp; BUMN">
+                                <optgroup data-tier-group="secondary" label="Wave 1: Pemerintah &amp; BUMN">
                                     <option value="spse">SPSE INAPROC (61 Portal)</option>
                                     <option value="sirup">SiRUP INAPROC (RUP)</option>
                                     <option value="data inaproc">Data INAPROC</option>
@@ -384,13 +423,12 @@
                                     <option value="ptpn">PTPN Integrated Procurement</option>
                                     <option value="kbn">PT KBN e-Procurement</option>
                                 </optgroup>
-                                <optgroup label="Wave 2: Lembaga Internasional">
+                                <optgroup data-tier-group="secondary" label="Wave 2: Lembaga Internasional">
                                     <option value="world bank">World Bank Opportunities</option>
                                     <option value="adb">ADB Business Opportunities</option>
                                     <option value="ungm">UNGM (United Nations)</option>
                                 </optgroup>
-                                <optgroup label="Wave 3: Swasta &amp; Marketplace">
-                                    <option value="linkedin">LinkedIn Project Lead</option>
+                                <optgroup data-tier-group="secondary" label="Wave 3: Swasta &amp; Marketplace">
                                     <option value="projects.co.id">Projects.co.id</option>
                                     <option value="sribu">Sribu</option>
                                     <option value="fastwork">Fastwork</option>
@@ -513,6 +551,9 @@
             <div class="bb-panel-header flex-wrap">
                 <div class="flex items-center gap-2 min-w-0">
                     <span>[P2] PROJECT OPPORTUNITIES GRID</span>
+                    <span id="proj-active-tier-badge" class="px-1.5 py-0.5 bg-[var(--bb-amber)]/15 border border-[var(--bb-amber)] text-[var(--bb-amber)] text-[10px] font-bold">
+                        PRIORITY · LINKEDIN &amp; THREADS
+                    </span>
                     <span class="px-1.5 py-0.5 bg-[var(--bb-green-soft)] border border-[var(--bb-green)] text-[var(--bb-green)] text-[10px]">
                         <span id="row-count">0</span> LEADS
                     </span>

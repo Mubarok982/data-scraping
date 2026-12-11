@@ -2131,7 +2131,12 @@ window.addEventListener('DOMContentLoaded', () => {
         const src = (document.getElementById('proj-filter-source')?.value || '').toLowerCase();
         const srv = (document.getElementById('proj-filter-service')?.value || '').toLowerCase();
 
+        const activeTier = window.__DDC_PROJECT_TIER === 'secondary' ? 'secondary' : 'priority';
         return rows.filter(r => {
+            const blob = `${r.source_platform || ''} ${r.platform || ''} ${r.source || ''} ${r.signal_type || ''} ${r.url || ''}`.toLowerCase();
+            const isPrio = /linkedin|threads/.test(blob) || String(r.signal_type || '').toUpperCase() === 'PRIORITY SOCIAL';
+            if (activeTier === 'priority' && !isPrio) return false;
+            if (activeTier === 'secondary' && isPrio) return false;
             const allTxt = Object.values(r).join(' ').toLowerCase();
             const confVal = String(r.confidence_status || '').toLowerCase();
             const srcVal = String(r.source_platform || '').toLowerCase();
@@ -2887,6 +2892,98 @@ window.addEventListener('DOMContentLoaded', () => {
         return "Tidak Bisa";
     }
 
+    window.__DDC_PROJECT_TIER = window.__DDC_PROJECT_TIER || "priority";
+
+    function ddcIsPriorityProjectRow(r) {
+        if (!r || typeof r !== "object") return false;
+        const blob = [
+            r.source_platform,
+            r.platform,
+            r.source,
+            r.signal_type,
+            r.url,
+        ].map((v) => String(v || "").toLowerCase()).join(" ");
+        return /linkedin|threads/.test(blob) || String(r.signal_type || "").toUpperCase() === "PRIORITY SOCIAL";
+    }
+    window.ddcIsPriorityProjectRow = ddcIsPriorityProjectRow;
+
+    function ddcSyncProjectTierUI() {
+        const tier = window.__DDC_PROJECT_TIER === "secondary" ? "secondary" : "priority";
+        const btnPrio = document.getElementById("proj-tier-tab-priority");
+        const btnSec = document.getElementById("proj-tier-tab-secondary");
+        const badgeGrid = document.getElementById("proj-active-tier-badge");
+
+        if (btnPrio) {
+            const active = tier === "priority";
+            btnPrio.setAttribute("aria-selected", active ? "true" : "false");
+            btnPrio.className = active
+                ? "flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--bb-amber)] bg-[var(--bb-amber)]/15 text-left transition-colors cursor-pointer"
+                : "flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:border-[var(--bb-amber)] text-left transition-colors cursor-pointer";
+        }
+        if (btnSec) {
+            const active = tier === "secondary";
+            btnSec.setAttribute("aria-selected", active ? "true" : "false");
+            btnSec.className = active
+                ? "flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--bb-cyan)] bg-[var(--bb-cyan)]/15 text-left transition-colors cursor-pointer"
+                : "flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:border-[var(--bb-cyan)] text-left transition-colors cursor-pointer";
+            const titleEl = btnSec.querySelector("[data-tier-title]");
+            const countEl = btnSec.querySelector("[data-tier-badge]");
+            if (titleEl) {
+                titleEl.className = active
+                    ? "flex items-center gap-1.5 font-mono text-[11px] font-bold text-[var(--bb-cyan)]"
+                    : "flex items-center gap-1.5 font-mono text-[11px] font-bold text-[var(--bb-text-muted)]";
+            }
+            if (countEl) {
+                countEl.className = active
+                    ? "shrink-0 px-2 py-0.5 font-mono text-xs font-bold border border-[var(--bb-cyan)] bg-[var(--bb-bg)] text-[var(--bb-cyan)]"
+                    : "shrink-0 px-2 py-0.5 font-mono text-xs font-bold border border-[var(--bb-border)] bg-[var(--bb-bg)] text-[var(--bb-text-muted)]";
+            }
+        }
+        if (badgeGrid) {
+            if (tier === "priority") {
+                badgeGrid.textContent = "PRIORITY · LINKEDIN & THREADS";
+                badgeGrid.className = "px-1.5 py-0.5 bg-[var(--bb-amber)]/15 border border-[var(--bb-amber)] text-[var(--bb-amber)] text-[10px] font-bold";
+            } else {
+                badgeGrid.textContent = "SECONDARY · NON-SOCIAL PORTALS";
+                badgeGrid.className = "px-1.5 py-0.5 bg-[var(--bb-cyan)]/15 border border-[var(--bb-cyan)] text-[var(--bb-cyan)] text-[10px] font-bold";
+            }
+        }
+
+        // Sesuaikan optgroup dropdown Sumber Portal dengan tab aktif
+        const srcSel = document.getElementById("proj-filter-source");
+        if (srcSel) {
+            srcSel.querySelectorAll("optgroup[data-tier-group]").forEach((og) => {
+                const grp = og.getAttribute("data-tier-group");
+                const show = grp === tier;
+                og.hidden = !show;
+                og.disabled = !show;
+            });
+            const curVal = (srcSel.value || "").toLowerCase();
+            if (curVal) {
+                const isSocialOpt = curVal.includes("linkedin") || curVal.includes("threads");
+                if ((tier === "priority" && !isSocialOpt) || (tier === "secondary" && isSocialOpt)) {
+                    srcSel.value = "";
+                }
+            }
+        }
+
+        // Bersihkan filter sinyal yang tidak relevan saat pindah ke tab Secondary
+        const sigSel = document.getElementById("proj-filter-signal");
+        if (sigSel && tier === "secondary" && (sigSel.value || "").toLowerCase() === "priority social") {
+            sigSel.value = "";
+        }
+    }
+
+    window.ddcSetProjectTier = function (tier) {
+        window.__DDC_PROJECT_TIER = tier === "secondary" ? "secondary" : "priority";
+        ddcSyncProjectTierUI();
+        if (typeof renderAllProjectVisuals === "function" && isProjectStandalone()) {
+            renderAllProjectVisuals();
+        } else if (typeof applyProjectFilters === "function") {
+            applyProjectFilters();
+        }
+    };
+
     function filterProjectRows(rows) {
         const confF = (document.getElementById("proj-filter-conf")?.value || "").trim().toLowerCase();
         const sigF = (document.getElementById("proj-filter-signal")?.value || "").trim().toLowerCase();
@@ -2909,8 +3006,13 @@ window.addEventListener('DOMContentLoaded', () => {
             );
         };
 
+        const activeTier = window.__DDC_PROJECT_TIER === "secondary" ? "secondary" : "priority";
+
         return (rows || []).filter((r) => {
             if (!r || typeof r !== "object") return false;
+            const inPriorityTier = ddcIsPriorityProjectRow(r);
+            if (activeTier === "priority" && !inPriorityTier) return false;
+            if (activeTier === "secondary" && inPriorityTier) return false;
             if (prioOnly && !isRowPriority(r)) return false;
             if (sigF) {
                 const sig = String(r.signal_type || "").trim().toLowerCase();
@@ -3105,6 +3207,18 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function renderAllProjectVisuals() {
         if (!isProjectStandalone()) return;
+        ddcSyncProjectTierUI();
+        const allCached = Array.isArray(projectRowsCache) ? projectRowsCache : [];
+        let totalPrioTier = 0;
+        let totalSecTier = 0;
+        for (const item of allCached) {
+            if (ddcIsPriorityProjectRow(item)) totalPrioTier++;
+            else totalSecTier++;
+        }
+        const elPrioCnt = document.getElementById("proj-tier-count-priority");
+        const elSecCnt = document.getElementById("proj-tier-count-secondary");
+        if (elPrioCnt) elPrioCnt.textContent = String(totalPrioTier);
+        if (elSecCnt) elSecCnt.textContent = String(totalSecTier);
         const _sigEl = document.getElementById("proj-filter-signal");
         const _prioBtn = document.getElementById("btn-priority-only");
         if (_sigEl) {
@@ -3138,7 +3252,7 @@ window.addEventListener('DOMContentLoaded', () => {
         setTxt("pkpi-fifty", fifty);
         setTxt("pkpi-no", no);
         setTxt("pkpi-avg", avg + "%");
-        setTxt("pkpi-total", filtered.length + " project tampil");
+        setTxt("pkpi-total", filtered.length + " " + (window.__DDC_PROJECT_TIER === "secondary" ? "secondary" : "priority") + " tampil");
 
         if (typeof Chart !== "undefined") {
             // 2. Grafik Tengah #1: Distribusi Confidence
