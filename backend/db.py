@@ -25,8 +25,19 @@ POS_CUES = ["sukses", "berhasil", "naik", "tumbuh", "inovasi", "solusi", "positi
 
 
 def get_db_url() -> str:
-    val = os.getenv("DATABASE_URL", "") or os.getenv("SUPABASE_DB_URL", "")
-    return val.strip().strip('"').strip("'")
+    for key in ("DATABASE_URL", "SUPABASE_DB_URL", "POSTGRES_URL"):
+        val = os.getenv(key, "").strip().strip('"').strip("'")
+        if val:
+            return val
+    host = os.getenv("POSTGRES_HOST", "").strip().strip('"').strip("'")
+    if host:
+        port = os.getenv("POSTGRES_PORT", "5432").strip().strip('"').strip("'") or "5432"
+        db = os.getenv("POSTGRES_DB", "postgres").strip().strip('"').strip("'") or "postgres"
+        user = os.getenv("POSTGRES_USER", "postgres").strip().strip('"').strip("'") or "postgres"
+        pwd = os.getenv("POSTGRES_PASSWORD", "").strip().strip('"').strip("'")
+        auth = f"{user}:{pwd}@" if pwd else f"{user}@"
+        return f"postgresql://{auth}{host}:{port}/{db}?sslmode=disable"
+    return ""
 
 
 import threading as _db_threading

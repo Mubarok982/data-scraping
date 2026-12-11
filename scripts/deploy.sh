@@ -18,7 +18,8 @@ ssh-keygen -y -f "$KEY_FILE" >/dev/null
 
 ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" 'mkdir -p /opt/data-warehouse /srv/data-warehouse/data'
 ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" 'cat > /opt/data-warehouse/docker-compose.yml' < docker-compose.yml
-cat "$ENV_FILE" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" 'cat > /opt/data-warehouse/.env && chmod 600 /opt/data-warehouse/.env'
+ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" 'test -f /opt/data-warehouse/.env && cp /opt/data-warehouse/.env /opt/data-warehouse/.env.bak || true'
+cat "$ENV_FILE" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" 'cat > /opt/data-warehouse/.env.new && chmod 600 /opt/data-warehouse/.env.new && if grep -qE "^(DATABASE_URL|SUPABASE_DB_URL)=.+" /opt/data-warehouse/.env.new; then mv /opt/data-warehouse/.env.new /opt/data-warehouse/.env; else echo "⚠️ DATABASE_URL kosong di ENV_FILE, mempertahankan .env lama" && rm -f /opt/data-warehouse/.env.new; fi'
 printf '%s' "$GHCR_TOKEN" | ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "docker login ghcr.io -u '$GHCR_USERNAME' --password-stdin"
 ssh "${SSH_OPTS[@]}" "$SSH_USER@$SSH_HOST" "cd /opt/data-warehouse && IMAGE_TAG='$IMAGE_TAG' docker compose pull && IMAGE_TAG='$IMAGE_TAG' docker compose up -d --force-recreate --remove-orphans && docker compose ps && docker logout ghcr.io"
 
