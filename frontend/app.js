@@ -2976,6 +2976,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     window.ddcSetProjectTier = function (tier) {
         window.__DDC_PROJECT_TIER = tier === "secondary" ? "secondary" : "priority";
+        window.__DDC_PRIORITY_ONLY = false;
         ddcSyncProjectTierUI();
         if (typeof renderAllProjectVisuals === "function" && isProjectStandalone()) {
             renderAllProjectVisuals();
