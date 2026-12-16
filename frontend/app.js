@@ -1497,30 +1497,17 @@ async function loadSystemAndCronStatus() {
 }
 
 async function renderApiEngineReadiness() {
-    const panels = [...document.querySelectorAll('#view-system .bb-panel')];
-    const targetPanel = panels.find(p =>
-        p.textContent.includes('Service & API Pulse') || p.textContent.includes('Kesiapan Engine API')
-    );
+    const panels = [...document.querySelectorAll('#view-system .bb-panel, #view-system > div > div')];
+    const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const targetPanel = panels.find(p => {
+        const t = norm(p.textContent);
+        return t.includes('service & api pulse') || t.includes('service &amp; api pulse') || t.includes('kesiapan engine api');
+    });
     if (!targetPanel) return;
 
     targetPanel.style.display = 'flex';
     targetPanel.style.flexDirection = 'column';
     targetPanel.style.justifyContent = 'flex-start';
-
-    const headerEl = targetPanel.firstElementChild;
-    if (headerEl) {
-        headerEl.classList.remove('mb-4', 'mb-6');
-        headerEl.style.marginBottom = '8px';
-    }
-
-    // Kosongkan elemen kosong/canvas tak terpakai setelah header kecuali #ddc-api-readiness-list
-    [...targetPanel.children].forEach((child, idx) => {
-        if (idx > 0 && child.id !== 'ddc-api-readiness-list') {
-            if (child.tagName === 'CANVAS' || child.textContent.trim() === '') {
-                child.remove();
-            }
-        }
-    });
 
     let box = targetPanel.querySelector('#ddc-api-readiness-list');
     if (!box) {
@@ -1529,7 +1516,7 @@ async function renderApiEngineReadiness() {
         targetPanel.appendChild(box);
     }
     box.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs';
-    box.style.marginTop = '0';
+    box.style.marginTop = '8px';
 
     const checks = [
         { name: 'Warehouse Stats', url: '/api/v1/warehouse/stats' },
@@ -1567,7 +1554,9 @@ async function renderApiEngineReadiness() {
 
     const okCnt = results.filter(r => r.ok).length;
     const avgMs = Math.round(results.filter(r => r.ok).reduce((a, b) => a + b.ms, 0) / Math.max(1, okCnt));
-    bbLog(`Service & API Pulse: ${okCnt}/${results.length} endpoint sehat (rata-rata ${avgMs}ms).`, 'success');
+    if (typeof bbLog === 'function') {
+        bbLog(`Service & API Pulse: ${okCnt}/${results.length} endpoint sehat (rata-rata ${avgMs}ms).`, 'success');
+    }
 }
 
 async function renderApiEngineReadiness() {
