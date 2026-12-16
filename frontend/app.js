@@ -720,6 +720,77 @@ function destroyChart(key) {
     }
 }
 
+const SCRAPER_INTERNAL_NAMES = new Set([
+    'kombine_berita', 'newsdata_berita', 'diffbot_berita', 'apify_berita',
+    'warehouse', 'berita', 'social', 'keyword', 'keywords', 'trend',
+    'apify', 'diffbot', 'brightdata', 'kombine', 'newsdata', 'unknown', 'none', 'null'
+]);
+
+const CITY_TO_PROVINCE = (() => {
+    const map = {};
+    Object.entries(INDONESIA_REGIONS).forEach(([prov, cities]) => {
+        map[prov.toLowerCase()] = prov;
+        cities.forEach(c => { map[c.toLowerCase()] = prov; });
+    });
+    map['jakarta'] = 'DKI Jakarta';
+    map['jogja'] = 'DI Yogyakarta';
+    map['yogya'] = 'DI Yogyakarta';
+    map['solo'] = 'Jawa Tengah';
+    map['jateng'] = 'Jawa Tengah';
+    map['jabar'] = 'Jawa Barat';
+    map['jatim'] = 'Jawa Timur';
+    map['sumut'] = 'Sumatera Utara';
+    map['sumbar'] = 'Sumatera Barat';
+    map['sumsel'] = 'Sumatera Selatan';
+    map['kaltim'] = 'Kalimantan Timur';
+    map['kalsel'] = 'Kalimantan Selatan';
+    map['kalbar'] = 'Kalimantan Barat';
+    map['sulsel'] = 'Sulawesi Selatan';
+    map['sulut'] = 'Sulawesi Utara';
+    map['nusantara'] = 'Kalimantan Timur';
+    return map;
+})();
+
+function detectProvinceFromRow(r) {
+    const rawLoc = (r._location || '').trim();
+    if (rawLoc && rawLoc.toLowerCase() !== 'nasional' && rawLoc.toLowerCase() !== 'indonesia') {
+        const low = rawLoc.toLowerCase();
+        for (const [token, prov] of Object.entries(CITY_TO_PROVINCE)) {
+            if (low.includes(token)) return prov;
+        }
+        return rawLoc;
+    }
+    const text = ` ${r._title} ${r._content} `.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
+    for (const [token, prov] of Object.entries(CITY_TO_PROVINCE)) {
+        if (token.length >= 4 && text.includes(` ${token} `)) return prov;
+    }
+    return 'Nasional (Umum)';
+}
+
+function extractEntityFromRow(r) {
+    const m = (r.metadata && typeof r.metadata === 'object') ? r.metadata : {};
+    const candidates = [
+        m.media, m.publisher, m.source_name, m.author, m.username, m.domain_name,
+        r.author, r.publisher, r._source
+    ];
+    for (const c of candidates) {
+        const val = String(c ?? '').trim();
+        if (!val || val === '-') continue;
+        if (!SCRAPER_INTERNAL_NAMES.has(val.toLowerCase())) {
+            return val.replace(/^www\./i, '');
+        }
+    }
+    if (r._url && r._url.startsWith('http')) {
+        try {
+            const host = new URL(r._url).hostname.replace(/^www\./i, '');
+            if (host && !host.includes('example.com')) return host;
+        } catch (e) {}
+    }
+    const suffixMatch = r._title.match(/\s[-–|]\s([A-Z][A-Za-z0-9.\s]{2,28})$/);
+    if (suffixMatch) return suffixMatch[1].trim();
+    return '';
+}
+
 function analyzeRows(rows) {
     const sent = { positive: 0, neutral: 0, negative: 0 };
     const geoMap = {};
@@ -727,18 +798,24 @@ function analyzeRows(rows) {
     const tagMap = {};
     const dateMap = {};
 
-    const stopwords = new Set(['yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'untuk', 'dengan', 'pada', 'dalam', 'akan', 'atas', 'oleh', 'atau', 'sebagai', 'jadi', 'ada', 'tidak', 'saat', 'hari', 'tahun', 'baru', 'lebih', 'bisa', 'soal', 'kata', 'tanpa', 'judul']);
+    const stopwords = new Set([
+        'yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'untuk', 'dengan', 'pada',
+        'dalam', 'akan', 'atas', 'oleh', 'atau', 'sebagai', 'jadi', 'ada', 'tidak',
+        'saat', 'hari', 'tahun', 'baru', 'lebih', 'bisa', 'soal', 'kata', 'tanpa',
+        'judul', 'dalam', 'hingga', 'agar', 'para', 'telah', 'masih', 'dapat', 'secara'
+    ]);
 
     rows.forEach(r => {
         if (r._sentiment.includes('pos')) sent.positive++;
         else if (r._sentiment.includes('neg')) sent.negative++;
         else sent.neutral++;
 
-        const loc = r._location && r._location !== '-' ? r._location : 'Nasional';
-        geoMap[loc] = (geoMap[loc] || 0) + 1;
+        const prov = detectProvinceFromRow(r);
+        geoMap[prov] = (geoMap[prov] || 0) + 1;
 
-        if (r._source && r._source !== '-') {
-            peopleMap[r._source] = (peopleMap[r._source] || 0) + 1;
+        const entity = extractEntityFromRow(r);
+        if (entity) {
+            peopleMap[entity] = (peopleMap[entity] || 0) + 1;
         }
 
         const dayMatch = r._date.match(/\d{4}-\d{2}-\d{2}/);
@@ -761,9 +838,18 @@ function analyzeRows(rows) {
     });
 
     const sortEntries = (obj, max = 8) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, max);
+
+    // Pisahkan wilayah spesifik provinsi/kota dari 'Nasional (Umum)' agar tidak mendominasi chart
+    const specificGeo = Object.entries(geoMap)
+        .filter(([k]) => k !== 'Nasional (Umum)')
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8);
+    const finalGeo = specificGeo.length ? specificGeo : sortEntries(geoMap, 8);
+
     return {
         sent,
-        geo: sortEntries(geoMap, 8),
+        geo: finalGeo,
+        allGeo: sortEntries(geoMap, 12),
         people: sortEntries(peopleMap, 8),
         tags: sortEntries(tagMap, 8),
         timeline: Object.entries(dateMap).sort((a, b) => a[0].localeCompare(b[0])).slice(-14)
@@ -775,7 +861,7 @@ function updateExecutiveInsights(rows) {
     const total = rows.length;
 
     const topTag = stats.tags[0];
-    const topGeo = stats.geo.find(g => g[0] !== 'Nasional') || stats.geo[0];
+    const topGeo = stats.geo.find(g => !g[0].startsWith('Nasional')) || stats.geo[0];
     const topPerson = stats.people[0];
 
     const sentEntries = [
@@ -845,7 +931,7 @@ function updateExecutiveInsights(rows) {
 
     const badgeGrid = document.getElementById('loc-badges');
     if (badgeGrid) {
-        badgeGrid.innerHTML = stats.geo.map(([loc, cnt]) => `
+        badgeGrid.innerHTML = (stats.allGeo || stats.geo).map(([loc, cnt]) => `
             <button type="button" onclick="quickFilterLocation('${escapeHtml(loc)}')"
                     class="p-3 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] hover:border-indigo-500/50 flex items-center justify-between text-left transition">
                 <span class="font-medium text-[var(--bb-text)] truncate">${escapeHtml(loc)}</span>
@@ -856,7 +942,7 @@ function updateExecutiveInsights(rows) {
 }
 
 function quickFilterLocation(loc) {
-    if (loc === 'Nasional') return;
+    if (loc.startsWith('Nasional')) return;
     const provSel = document.getElementById('sb-prov');
     if (provSel && INDONESIA_REGIONS[loc]) {
         provSel.value = loc;
@@ -874,27 +960,42 @@ function renderBarChart(canvasId, key, pairs, color) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     const theme = getChartTheme();
-    const safe = pairs.length ? pairs : [['Belum ada data', 0]];
+    const safe = pairs && pairs.length ? pairs : [['Belum ada data', 0]];
 
     DDC_STATE.charts[key] = new Chart(canvas.getContext('2d'), {
         type: 'bar',
         data: {
-            labels: safe.map(p => p[0].length > 24 ? p[0].slice(0, 23) + '…' : p[0]),
+            labels: safe.map(p => p[0].length > 26 ? p[0].slice(0, 25) + '…' : p[0]),
             datasets: [{
                 data: safe.map(p => p[1]),
                 backgroundColor: color,
                 borderRadius: 6,
-                barThickness: 15
+                maxBarThickness: 18
             }]
         },
         options: {
             indexAxis: 'y',
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
+            layout: { padding: { top: 4, right: 16, bottom: 8, left: 4 } },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => ` ${Number(ctx.parsed.x || 0).toLocaleString('id-ID')} rekaman`
+                    }
+                }
+            },
             scales: {
-                x: { grid: { color: theme.grid }, ticks: { color: theme.text, font: { size: 11 } } },
-                y: { grid: { display: false }, ticks: { color: theme.text, font: { size: 11 } } }
+                x: {
+                    beginAtZero: true,
+                    grid: { color: theme.grid },
+                    ticks: { color: theme.text, font: { size: 11 }, precision: 0 }
+                },
+                y: {
+                    grid: { display: false },
+                    ticks: { color: theme.text, font: { size: 11 }, autoSkip: false }
+                }
             }
         }
     });

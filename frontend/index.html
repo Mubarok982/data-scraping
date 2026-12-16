@@ -42,7 +42,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <link rel="stylesheet" href="/styles.css?v=20261216_v7">
+    <link rel="stylesheet" href="/styles.css?v=20261216_v8">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%234f46e5%22/><text y=%22.68em%22 x=%2228%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2256%22 fill=%22%23ffffff%22>D</text></svg>">
 </head>
 
@@ -520,7 +520,7 @@
                     <button type="button" onclick="bbToggleMaximize(this)" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
                 </div>
                 <div class="bb-panel-body">
-                    <div class="bb-chart-wrap h-60"><canvas id="chartLocations"></canvas></div>
+                    <div class="bb-chart-wrap h-60"><canvas id="chartLocations" style="min-height:240px"></canvas></div>
                 </div>
             </div>
 
@@ -530,7 +530,7 @@
                     <button type="button" onclick="bbToggleMaximize(this)" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
                 </div>
                 <div class="bb-panel-body">
-                    <div class="bb-chart-wrap h-60"><canvas id="chartSentiment"></canvas></div>
+                    <div class="bb-chart-wrap h-60"><canvas id="chartSentiment" style="min-height:240px"></canvas></div>
                 </div>
             </div>
 
@@ -540,7 +540,7 @@
                     <button type="button" onclick="bbToggleMaximize(this)" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
                 </div>
                 <div class="bb-panel-body">
-                    <div class="bb-chart-wrap h-60"><canvas id="chartPeople"></canvas></div>
+                    <div class="bb-chart-wrap h-60"><canvas id="chartPeople" style="min-height:240px"></canvas></div>
                 </div>
             </div>
 
@@ -550,7 +550,7 @@
                     <button type="button" onclick="bbToggleMaximize(this)" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
                 </div>
                 <div class="bb-panel-body">
-                    <div class="bb-chart-wrap h-60"><canvas id="chartHashtags"></canvas></div>
+                    <div class="bb-chart-wrap h-60"><canvas id="chartHashtags" style="min-height:240px"></canvas></div>
                 </div>
             </div>
         </div>
@@ -965,7 +965,7 @@
         <pre id="bb-inspector-json" class="hidden font-mono text-[11px] leading-relaxed p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] text-[var(--bb-text)] overflow-x-auto whitespace-pre-wrap break-all"></pre>
     </div>
 </aside>
-<script src="/app.js?v=20261216_v7"></script>
+<script src="/app.js?v=20261216_v8"></script>
 <script>if (window.lucide) lucide.createIcons();</script>
 </body>
 </html>
