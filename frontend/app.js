@@ -1503,7 +1503,6 @@ async function renderApiEngineReadiness() {
     );
     if (!targetPanel) return;
 
-    // Pastikan panel rata atas (flex-col justify-start) tanpa ruang kosong di tengah
     targetPanel.style.display = 'flex';
     targetPanel.style.flexDirection = 'column';
     targetPanel.style.justifyContent = 'flex-start';
@@ -1511,13 +1510,15 @@ async function renderApiEngineReadiness() {
     const headerEl = targetPanel.firstElementChild;
     if (headerEl) {
         headerEl.classList.remove('mb-4', 'mb-6');
-        headerEl.style.marginBottom = '10px';
+        headerEl.style.marginBottom = '8px';
     }
 
-    // Hapus semua elemen lama di bawah header (termasuk canvas/wrapper kosong yang mendorong card ke bawah)
+    // Kosongkan elemen kosong/canvas tak terpakai setelah header kecuali #ddc-api-readiness-list
     [...targetPanel.children].forEach((child, idx) => {
         if (idx > 0 && child.id !== 'ddc-api-readiness-list') {
-            child.remove();
+            if (child.tagName === 'CANVAS' || child.textContent.trim() === '') {
+                child.remove();
+            }
         }
     });
 
