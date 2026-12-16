@@ -1709,15 +1709,6 @@ def dashboard_ui():
             return f.read()
     return "<h1>Error: File frontend/index.html tidak ditemukan.</h1>"
 
-@app.get("/dummy_data.js", include_in_schema=False)
-async def ddc_serve_dummy_data_js():
-    from pathlib import Path
-    from fastapi.responses import FileResponse, Response
-    p = Path(__file__).resolve().parent.parent / "frontend" / "dummy_data.js"
-    if p.exists():
-        return FileResponse(str(p), media_type="application/javascript")
-    return Response(content="window.DDC_DUMMY_DATA = null;", media_type="application/javascript")
-
 @app.get("/app.js")
 async def serve_frontend_app_js():
     return FileResponse("frontend/app.js", media_type="application/javascript", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})

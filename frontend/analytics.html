@@ -42,9 +42,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <link rel="stylesheet" href="/styles.css?v=20261216_v5">
+    <link rel="stylesheet" href="/styles.css?v=20261216_v6">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%234f46e5%22/><text y=%22.68em%22 x=%2228%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2256%22 fill=%22%23ffffff%22>D</text></svg>">
-    <script src="/dummy_data.js" onerror="window.DDC_DUMMY_DATA=null"></script>
 </head>
 
 <body data-page="analytics" class="min-h-screen antialiased selection:bg-indigo-500/20">
@@ -780,54 +779,20 @@ async function loadGlobalAnalytics() {
     if (domain && domain !== 'all') params.set('domain', domain);
     if (days && days !== '0') params.set('days', days);
 
+    let payload = {};
     try {
         const res = await fetch(`/api/v1/warehouse/analytics?${params.toString()}`, {
             headers: getAuthHeaders()
         });
-        const elapsed = Math.round(performance.now() - t0);
-        const latEl = document.getElementById('anl-latency');
-        if (latEl) latEl.textContent = `${elapsed}ms`;
+        if (res.ok) payload = await res.json();
+    } catch (err) {}
 
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        let payload = await res.json();
-        const srcCheck = payload?.analytics || payload || {};
-        if (!srcCheck.total_records && !srcCheck.total && window.DDC_DUMMY_DATA) {
-            const recs = window.DDC_DUMMY_DATA.records.filter(r => domain === 'all' || r.domain === domain);
-            const locMap = {}, pplMap = {}, kwMap = {}, dayMap = {}, platMap = {};
-            const sent = { positive: 0, neutral: 0, negative: 0 };
-            recs.forEach(r => {
-                locMap[r.location] = (locMap[r.location] || 0) + 1;
-                pplMap[r.source] = (pplMap[r.source] || 0) + 1;
-                platMap[r.platform] = (platMap[r.platform] || 0) + 1;
-                const d = (r.published_at || '').slice(0, 10);
-                if (d) dayMap[d] = (dayMap[d] || 0) + 1;
-                r.title.split(/\s+/).filter(w => w.length > 4).slice(0, 2).forEach(w => {
-                    const k = w.toLowerCase().replace(/[^a-z0-9#]/g, '');
-                    if (k) kwMap[k] = (kwMap[k] || 0) + 1;
-                });
-                if (r.sentiment === 'positive') sent.positive++;
-                else if (r.sentiment === 'negative') sent.negative++;
-                else sent.neutral++;
-            });
-            payload = {
-                total_records: recs.length,
-                locations: locMap,
-                people: pplMap,
-                keywords: kwMap,
-                timeline: dayMap,
-                sentiment: sent,
-                platforms: platMap,
-                viral: recs
-            };
-        }
-        lastAnalyticsPayload = payload;
-        renderAnalyticsCharts(payload);
-    } catch (err) {
-        const tbody = document.getElementById('anl-top-table-body');
-        if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-xs text-rose-400">Gagal memuat analitik: ${escapeHtml(err.message)}</td></tr>`;
-        }
-    }
+    const elapsed = Math.round(performance.now() - t0);
+    const latEl = document.getElementById('anl-latency');
+    if (latEl) latEl.textContent = `${elapsed}ms`;
+
+    lastAnalyticsPayload = payload || {};
+    renderAnalyticsCharts(lastAnalyticsPayload);
 }
 
 async function anlSyncCsv() {

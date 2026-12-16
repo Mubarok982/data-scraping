@@ -1,16 +1,5 @@
-function getDummyRecords(domain) {
-    if (!window.DDC_DUMMY_DATA || !Array.isArray(window.DDC_DUMMY_DATA.records)) return [];
-    const all = window.DDC_DUMMY_DATA.records;
-    if (!domain || domain === 'all' || domain === 'semua') return all;
-    if (domain === 'social') {
-        return all.filter(r => ['instagram', 'tiktok', 'facebook', 'twitter', 'threads', 'linkedin'].includes(r.domain));
-    }
-    const matched = all.filter(r => r.domain === domain);
-    return matched.length ? matched : all;
-}
-
 /* ============================================================================
-   DDC — Data Intelligence Portal (Unified Minimalist & Insight Controller)
+   DDC — Data Intelligence Portal (Live Server Data Controller)
    ============================================================================ */
 
 const DDC_STATE = {
@@ -20,6 +9,7 @@ const DDC_STATE = {
     filteredRows: [],
     allProjects: [],
     filteredProjects: [],
+    currentTierRows: [],
     projectTier: 'priority',
     projectSubtab: 'table',
     charts: {},
@@ -241,6 +231,138 @@ function stopProgress(doneLabel = 'Selesai') {
 }
 
 /* ============================================================================
+   DEEP FIELD EXTRACTOR FOR SERVER JSON RECORDS & STATS
+   ============================================================================ */
+
+function flattenRecordObject(raw) {
+    const merged = {};
+    const nestedKeys = ['metadata', 'meta', 'payload', 'data', 'raw_data', 'cleaned_data', 'attributes', 'fields'];
+    nestedKeys.forEach(k => {
+        let sub = raw?.[k];
+        if (typeof sub === 'string' && (sub.startsWith('{') || sub.startsWith('['))) {
+            try { sub = JSON.parse(sub); } catch (e) {}
+        }
+        if (sub && typeof sub === 'object' && !Array.isArray(sub)) {
+            Object.assign(merged, sub);
+        }
+    });
+    if (raw && typeof raw === 'object') {
+        Object.assign(merged, raw);
+    }
+    return merged;
+}
+
+function pickFirst(obj, keys, fallback = '') {
+    for (const k of keys) {
+        const val = obj[k];
+        if (val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== 'None' && String(val).trim() !== 'null') {
+            return String(val).trim();
+        }
+    }
+    return fallback;
+}
+
+function normalizeRow(raw) {
+    const obj = flattenRecordObject(raw);
+
+    let title = pickFirst(obj, [
+        'title', 'judul', 'headline', 'keyword', 'kata_kunci', 'topic', 'topik',
+        'caption', 'subject', 'name', 'nama', 'package_name', 'nama_paket',
+        'text', 'snippet', 'ringkasan', 'summary', 'description', 'deskripsi', 'content', 'konten', 'isi'
+    ]);
+
+    if (!title) {
+        // Fallback otomatis ke kolom string terpanjang yang bukan ID/URL/timestamp
+        const ignoreKeys = new Set(['id', 'uuid', 'url', 'link', 'source_url', 'domain', 'platform', 'sentiment', 'sentimen', 'published_at', 'scraped_at', 'created_at', 'updated_at']);
+        let bestStr = '';
+        for (const [k, v] of Object.entries(obj)) {
+            if (ignoreKeys.has(k.toLowerCase()) || typeof v !== 'string') continue;
+            const clean = v.trim();
+            if (clean.length > bestStr.length && !clean.startsWith('http') && !clean.startsWith('{')) {
+                bestStr = clean;
+            }
+        }
+        title = bestStr || '(Tanpa Judul)';
+    }
+
+    const content = pickFirst(obj, [
+        'content', 'konten', 'isi', 'description', 'deskripsi', 'summary', 'ringkasan', 'text', 'snippet', 'body'
+    ]);
+
+    const platform = pickFirst(obj, [
+        'platform', 'domain', 'source_type', 'category', 'kategori', 'channel', 'kanal'
+    ], 'warehouse');
+
+    const source = pickFirst(obj, [
+        'source', 'sumber', 'author', 'penulis', 'username', 'publisher', 'media', 'account', 'akun', 'instansi', 'client'
+    ], platform);
+
+    const location = pickFirst(obj, [
+        'location', 'lokasi', 'province', 'provinsi', 'city', 'kota', 'kabupaten', 'wilayah', 'region', 'daerah'
+    ]);
+
+    const sentiment = pickFirst(obj, [
+        'sentiment', 'sentimen', 'sentiment_label', 'label', 'polarity'
+    ], 'neutral').toLowerCase();
+
+    const dateStr = pickFirst(obj, [
+        'published_at', 'scraped_at', 'created_at', 'analyzed_at', 'updated_at', 'tanggal', 'waktu', 'date', 'timestamp', 'pubDate'
+    ]);
+
+    const url = pickFirst(obj, [
+        'url', 'link', 'source_url', 'article_url', 'post_url', 'tautan'
+    ]);
+
+    const engagement = Number(
+        obj.engagement ?? obj.likes ?? obj.views ?? obj.score ?? obj.search_volume ?? obj.volume ?? obj.shares ?? obj.comments ?? 0
+    ) || 0;
+
+    return {
+        ...raw,
+        _title: title,
+        _content: content,
+        _platform: platform,
+        _source: source,
+        _location: location,
+        _sentiment: sentiment,
+        _date: dateStr,
+        _url: url,
+        _engagement: engagement
+    };
+}
+
+function extractNumericStat(statsPayload, candidateKeys) {
+    const visited = new Set();
+    const keySet = new Set(candidateKeys.map(k => k.toLowerCase()));
+
+    function walk(node) {
+        if (!node || typeof node !== 'object' || visited.has(node)) return null;
+        visited.add(node);
+
+        for (const [k, v] of Object.entries(node)) {
+            const low = k.toLowerCase();
+            if (keySet.has(low)) {
+                if (typeof v === 'number' && !isNaN(v)) return v;
+                if (typeof v === 'string' && /^\d+$/.test(v.trim())) return Number(v.trim());
+                if (v && typeof v === 'object') {
+                    const inner = v.count ?? v.total ?? v.rows ?? v.value;
+                    if (typeof inner === 'number') return inner;
+                }
+            }
+        }
+        for (const v of Object.values(node)) {
+            if (v && typeof v === 'object') {
+                const found = walk(v);
+                if (found !== null) return found;
+            }
+        }
+        return null;
+    }
+
+    return walk(statsPayload);
+}
+
+/* ============================================================================
    SIDEBAR, THEME, CLOCK & VIEW NAVIGATION
    ============================================================================ */
 
@@ -287,7 +409,6 @@ function ddcSwitchView(view, event) {
     const targetView = VIEW_META[view] ? view : 'overview';
     DDC_STATE.view = targetView;
 
-    // Toggle all view sections
     Object.keys(VIEW_META).forEach(v => {
         const el = document.getElementById(`view-${v}`);
         if (el) el.classList.toggle('hidden', v !== targetView);
@@ -305,14 +426,12 @@ function ddcSwitchView(view, event) {
     const tableSec = document.getElementById('shared-table-section');
     if (tableSec) tableSec.classList.toggle('hidden', !meta.showTable);
 
-    // Highlight active sidebar link
     document.querySelectorAll('[data-ddc-view]').forEach(link => {
         link.classList.toggle('bb-fkey-active', link.dataset.ddcView === targetView);
     });
 
     ddcToggleMobileSidebar(false);
 
-    // Trigger view-specific data refresh
     if (targetView === 'overview' || targetView === 'explorer' || targetView === 'insights') {
         applyClientFilters();
     } else if (targetView === 'berita') {
@@ -345,7 +464,6 @@ function startClocks() {
         const clockEl = document.getElementById('bb-wib-clock');
         if (clockEl) clockEl.textContent = `${wib} WIB`;
 
-        // 8-hour schedule countdown (00:00, 08:00, 16:00 WIB)
         const jakartaNow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
         const nextHour = (Math.floor(jakartaNow.getHours() / 8) + 1) * 8;
         const target = new Date(jakartaNow);
@@ -488,8 +606,7 @@ function onCustomDateChange() {
 }
 
 function resetSearchFilter() {
-    const ids = ['sb-news-cat', 'sb-prov', 'sb-search'];
-    ids.forEach(id => {
+    ['sb-news-cat', 'sb-prov', 'sb-search'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
     });
@@ -514,64 +631,28 @@ async function onDomainChange() {
 }
 
 /* ============================================================================
-   WAREHOUSE DATA LOADING & FILTERING
+   WAREHOUSE DATA LOADING & FILTERING (REAL SERVER ENDPOINTS)
    ============================================================================ */
-
-function normalizeRow(raw) {
-    const meta = (typeof raw.metadata === 'object' && raw.metadata) ? raw.metadata : {};
-    const title = raw.title || raw.headline || raw.keyword || raw.caption || raw.text || meta.title || '-';
-    const content = raw.content || raw.description || raw.text || raw.summary || meta.snippet || '';
-    const platform = raw.platform || raw.domain || raw.source_type || raw.category || 'berita';
-    const source = raw.source || raw.author || raw.username || raw.publisher || meta.source || '-';
-    const location = raw.location || raw.province || raw.city || meta.location || meta.province || '';
-    const sentiment = String(raw.sentiment || raw.sentiment_label || meta.sentiment || 'neutral').toLowerCase();
-    const dateStr = raw.published_at || raw.scraped_at || raw.created_at || raw.date || '';
-    const url = raw.url || raw.link || raw.source_url || meta.url || '';
-    const engagement = Number(raw.engagement ?? raw.likes ?? raw.views ?? raw.score ?? raw.search_volume ?? 0);
-
-    return {
-        ...raw,
-        _title: String(title),
-        _content: String(content),
-        _platform: String(platform),
-        _source: String(source),
-        _location: String(location),
-        _sentiment: sentiment,
-        _date: String(dateStr),
-        _url: String(url),
-        _engagement: engagement
-    };
-}
 
 async function loadWarehouseRecords(overrideDomain = null) {
     const domain = overrideDomain || document.getElementById('sb-cat')?.value || 'berita';
     const limit = Number(document.getElementById('sb-limit')?.value || 200);
-    setStatus(`Memuat data domain "${domain}"...`);
+    setStatus(`Memuat data domain "${domain}" dari server...`);
 
     try {
         const q = new URLSearchParams({ domain, limit: String(Math.max(limit, 300)) }).toString();
         const payload = await ddcFetchWithFallback([
             `/api/v1/warehouse/records?${q}`,
-            `/api/v1/warehouse/data?${q}`,
-            `/api/v1/data?${q}`
+            `/api/v1/warehouse/data?${q}`
         ]);
 
-        let list = Array.isArray(payload) ? payload : (payload.data || payload.items || payload.records || []);
-        let usedDummy = false;
-        if (!list.length && window.DDC_DUMMY_DATA) {
-            const allDummy = window.DDC_DUMMY_DATA.records || [];
-            list = domain === 'social'
-                ? allDummy.filter(r => ['instagram', 'tiktok', 'facebook', 'twitter', 'threads', 'linkedin'].includes(r.domain))
-                : allDummy.filter(r => r.domain === domain);
-            if (!list.length) list = allDummy;
-            usedDummy = true;
-        }
+        const list = Array.isArray(payload) ? payload : (payload.records || payload.data || payload.items || []);
         DDC_STATE.rawRows = list.map(normalizeRow);
         applyClientFilters();
-        setStatus(`Menampilkan ${DDC_STATE.filteredRows.length} dari ${DDC_STATE.rawRows.length} rekaman (${domain}).`);
+        setStatus(`Menampilkan ${DDC_STATE.filteredRows.length} dari ${DDC_STATE.rawRows.length} rekaman server (${domain}).`);
     } catch (err) {
-        bbLog(`Gagal memuat data warehouse: ${err.message}`, 'error');
-        setStatus(`Gagal memuat data: ${err.message}`);
+        bbLog(`Gagal memuat data server: ${err.message}`, 'error');
+        setStatus(`Gagal memuat data server: ${err.message}`);
     }
 }
 
@@ -599,7 +680,6 @@ function applyClientFilters() {
         }
 
         if (kab && !hay.includes(kab)) return false;
-
         if (search && !hay.includes(search)) return false;
 
         if (dateFrom || dateTo) {
@@ -616,11 +696,11 @@ function applyClientFilters() {
     renderDataTable(DDC_STATE.filteredRows);
     renderOverviewAndInsightCharts(filtered);
     updateExecutiveInsights(filtered);
-    setStatus(`Tersaring ${DDC_STATE.filteredRows.length} baris dari ${DDC_STATE.rawRows.length} rekaman.`);
+    setStatus(`Tersaring ${DDC_STATE.filteredRows.length} baris dari ${DDC_STATE.rawRows.length} rekaman server.`);
 }
 
 /* ============================================================================
-   AUTOMATED INSIGHT CARDS & CHARTS (OVERVIEW & SENTIMEN/WILAYAH)
+   AUTOMATED INSIGHT CARDS & CHARTS
    ============================================================================ */
 
 function getChartTheme() {
@@ -646,7 +726,7 @@ function analyzeRows(rows) {
     const tagMap = {};
     const dateMap = {};
 
-    const stopwords = new Set(['yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'untuk', 'dengan', 'pada', 'dalam', 'akan', 'atas', 'oleh', 'atau', 'sebagai', 'jadi', 'ada', 'tidak', 'saat', 'hari', 'tahun', 'baru', 'lebih', 'bisa', 'soal', 'kata']);
+    const stopwords = new Set(['yang', 'dan', 'di', 'ke', 'dari', 'ini', 'itu', 'untuk', 'dengan', 'pada', 'dalam', 'akan', 'atas', 'oleh', 'atau', 'sebagai', 'jadi', 'ada', 'tidak', 'saat', 'hari', 'tahun', 'baru', 'lebih', 'bisa', 'soal', 'kata', 'tanpa', 'judul']);
 
     rows.forEach(r => {
         if (r._sentiment.includes('pos')) sent.positive++;
@@ -660,10 +740,10 @@ function analyzeRows(rows) {
             peopleMap[r._source] = (peopleMap[r._source] || 0) + 1;
         }
 
-        const day = r._date ? r._date.slice(0, 10) : 'Terbaru';
-        if (day) dateMap[day] = (dateMap[day] || 0) + 1;
+        const dayMatch = r._date.match(/\d{4}-\d{2}-\d{2}/);
+        const day = dayMatch ? dayMatch[0] : (r._date ? r._date.slice(0, 10) : 'Terbaru');
+        dateMap[day] = (dateMap[day] || 0) + 1;
 
-        // Extract hashtags or meaningful keywords
         const tags = r._title.match(/#[a-zA-Z0-9_]+/g);
         if (tags && tags.length) {
             tags.forEach(t => {
@@ -703,7 +783,6 @@ function updateExecutiveInsights(rows) {
         ['Negatif', stats.sent.negative]
     ].sort((a, b) => b[1] - a[1]);
 
-    // Overview Cards
     const ovTopic = document.getElementById('ins-ov-topic');
     const ovTopicSub = document.getElementById('ins-ov-topic-sub');
     if (ovTopic) {
@@ -729,7 +808,6 @@ function updateExecutiveInsights(rows) {
         ovGeoSub.textContent = topPerson ? `Sumber teraktif: ${topPerson[0]}` : 'Lintas media & kanal';
     }
 
-    // Explorer Banner
     const expTxt = document.getElementById('ins-explorer-text');
     if (expTxt) {
         expTxt.textContent = total > 0
@@ -737,14 +815,12 @@ function updateExecutiveInsights(rows) {
             : 'Tidak ada data yang cocok dengan kombinasi filter saat ini.';
     }
 
-    // Sentimen & Wilayah Cards
     if (document.getElementById('ins-geo-top')) {
         document.getElementById('ins-geo-top').textContent = topGeo ? `${topGeo[0]} (${topGeo[1]})` : '-';
         document.getElementById('ins-people-top').textContent = topPerson ? `${topPerson[0]} (${topPerson[1]})` : '-';
         document.getElementById('ins-tag-top').textContent = topTag ? `${topTag[0]} (${topTag[1]})` : '-';
     }
 
-    // Top 5 Recent List on Overview
     const listBox = document.getElementById('ov-recent-list');
     if (listBox) {
         if (!rows.length) {
@@ -766,7 +842,6 @@ function updateExecutiveInsights(rows) {
         }
     }
 
-    // Geo Badges on Insights View
     const badgeGrid = document.getElementById('loc-badges');
     if (badgeGrid) {
         badgeGrid.innerHTML = stats.geo.map(([loc, cnt]) => `
@@ -1095,11 +1170,7 @@ async function loadBankCsvData() {
             `/api/v1/bank/data?${qs}`,
             `/api/v1/csv/data?${qs}`
         ]);
-        let rawBank = Array.isArray(payload) ? payload : (payload.data || payload.rows || []);
-        if (!rawBank.length && window.DDC_DUMMY_DATA) {
-            rawBank = window.DDC_DUMMY_DATA.records.filter(r => cat === 'semua' || r.domain === cat);
-        }
-        const rows = rawBank.map(normalizeRow);
+        const rows = (Array.isArray(payload) ? payload : (payload.data || payload.rows || [])).map(normalizeRow);
         const filtered = search
             ? rows.filter(r => JSON.stringify(r).toLowerCase().includes(search))
             : rows;
@@ -1243,43 +1314,51 @@ function bbCopyInspectorJson() {
 }
 
 /* ============================================================================
-   SYSTEM STATS & CRON STATUS
+   SYSTEM STATS & CRON STATUS (DEEP KEY RESOLVER)
    ============================================================================ */
 
 async function loadSystemAndCronStatus() {
     try {
-        let stats = await ddcFetchWithFallback(['/api/v1/warehouse/stats', '/api/v1/stats']);
-        let s = stats.stats || stats;
-        if (!Number(s.total_clean ?? s.domain_clean ?? s.total_records ?? 0) && window.DDC_DUMMY_DATA) {
-            s = window.DDC_DUMMY_DATA.stats;
-        }
+        const payload = await ddcFetchWithFallback(['/api/v1/warehouse/stats', '/api/v1/stats']);
 
         const setTxt = (id, val) => {
             const el = document.getElementById(id);
             if (el) el.textContent = Number(val ?? 0).toLocaleString('id-ID');
         };
 
-        setTxt('kpi-raw', s.total_clean ?? s.domain_clean ?? s.total_records);
-        setTxt('kpi-news', s.news_articles ?? s.berita);
-        setTxt('kpi-kw', s.keywords ?? s.keyword_trending);
-        setTxt('kpi-social', s.social_posts ?? s.sosmed);
+        const totalClean = extractNumericStat(payload, ['total_clean', 'domain_clean', 'clean_records', 'domain.clean_records', 'total_records', 'total']) ?? 0;
+        const newsCount = extractNumericStat(payload, ['news_articles', 'news.articles', 'berita', 'news', 'articles']) ?? 0;
+        const kwCount = extractNumericStat(payload, ['keywords', 'keyword.keywords', 'keyword_trending', 'keyword', 'trends']) ?? 0;
+        const socialCount = extractNumericStat(payload, ['social_posts', 'social.posts', 'sosmed', 'social', 'posts']) ?? 0;
 
-        setTxt('st-sources', s.core_sources ?? s.sources ?? 9);
-        setTxt('st-jobs', s.scraper_jobs ?? s.jobs);
-        setTxt('st-raw', s.total_clean ?? s.domain_clean);
-        setTxt('st-news', s.news_articles ?? s.berita);
-        setTxt('st-keywords', s.keywords ?? s.keyword_trending);
-        setTxt('st-trends', s.trend_snapshots ?? s.trends);
-        setTxt('st-accounts', s.social_accounts ?? s.accounts);
-        setTxt('st-posts', s.social_posts ?? s.sosmed);
-        setTxt('st-sentiment', s.analytics_sentiment ?? s.sentiment);
+        setTxt('kpi-raw', totalClean);
+        setTxt('kpi-news', newsCount);
+        setTxt('kpi-kw', kwCount);
+        setTxt('kpi-social', socialCount);
+
+        setTxt('st-sources', extractNumericStat(payload, ['core_sources', 'core.sources', 'sources']) ?? 9);
+        setTxt('st-jobs', extractNumericStat(payload, ['scraper_jobs', 'scraper.jobs', 'jobs']) ?? 0);
+        setTxt('st-raw', totalClean);
+        setTxt('st-news', newsCount);
+        setTxt('st-keywords', kwCount);
+        setTxt('st-trends', extractNumericStat(payload, ['trend_snapshots', 'trend.snapshots', 'snapshots']) ?? 0);
+        setTxt('st-accounts', extractNumericStat(payload, ['social_accounts', 'social.accounts', 'accounts']) ?? 0);
+        setTxt('st-posts', socialCount);
+        setTxt('st-sentiment', extractNumericStat(payload, ['analytics_sentiment', 'analytics.sentiment_results', 'sentiment_results', 'sentiment']) ?? 0);
+
+        const c = payload.cron || payload.scheduler || {};
+        if (c && typeof c === 'object' && document.getElementById('cron-status')) {
+            if (c.status) document.getElementById('cron-status').textContent = c.status;
+            if (c.next_run) document.getElementById('cron-next').textContent = c.next_run;
+            if (c.last_run) document.getElementById('cron-last').textContent = c.last_run;
+        }
     } catch (e) {}
 
     try {
-        const cron = await ddcFetchWithFallback(['/api/v1/cron/status']);
-        const c = cron.cron || cron;
+        const cron = await ddcFetchWithFallback(['/api/v1/scheduler/status', '/api/v1/cron/status']);
+        const c = cron.cron || cron.scheduler || cron;
         if (document.getElementById('cron-status')) {
-            document.getElementById('cron-status').textContent = c.status || 'idle';
+            document.getElementById('cron-status').textContent = c.status || 'active';
             document.getElementById('cron-next').textContent = c.next_run || '-';
             document.getElementById('cron-last').textContent = c.last_run || '-';
         }
@@ -1291,7 +1370,7 @@ async function triggerCronNow() {
     if (btn) btn.disabled = true;
     startProgress('Menjalankan Batch Cron 1.000 Baris...', 'Mengumpulkan data lintas domain');
     try {
-        await ddcFetch('/api/v1/cron/trigger', { method: 'POST' });
+        await ddcFetchWithFallback(['/api/v1/cron/trigger', '/api/v1/scheduler/trigger'], { method: 'POST' });
         bbLog('Trigger cron berhasil dijalankan.', 'success');
         await forceReloadAll();
     } catch (err) {
@@ -1324,56 +1403,54 @@ async function forceReloadAll() {
 }
 
 /* ============================================================================
-   JOB HUNTER CONTROLLER (project.html)
+   JOB HUNTER CONTROLLER (project.html — /api/v1/project/records)
    ============================================================================ */
 
 function normalizeProject(raw) {
-    const score = Number(raw.fit_score ?? raw.match_score ?? raw.score ?? raw.confidence_score ?? 0);
-    let conf = String(raw.confidence || raw.confidence_status || '').toLowerCase();
+    const obj = flattenRecordObject(raw);
+    const score = Number(obj.confidence_score ?? obj.fit_score ?? obj.match_score ?? obj.score ?? 0) || 0;
+    let conf = String(obj.confidence_status ?? obj.confidence ?? '').toLowerCase();
     if (!conf) {
         if (score >= 80) conf = 'fix bisa masuk';
         else if (score >= 40) conf = 'fifty-fifty';
         else conf = 'tidak bisa';
     }
 
-    const source = String(raw.source || raw.portal || raw.platform || 'Portal');
+    const source = pickFirst(obj, ['platform', 'source', 'portal', 'sumber'], 'Portal');
     const srcLow = source.toLowerCase();
     const isPriority = srcLow.includes('linkedin') || srcLow.includes('threads');
 
     return {
         ...raw,
-        _title: String(raw.title || raw.package_name || raw.name || 'Peluang Project'),
-        _client: String(raw.client || raw.institution || raw.satker || raw.company || '-'),
+        _title: pickFirst(obj, ['title', 'judul', 'package_name', 'nama_paket', 'name'], 'Peluang Project'),
+        _client: pickFirst(obj, ['client', 'institution', 'satker', 'instansi', 'company', 'perusahaan', 'author'], '-'),
         _source: source,
         _isPriority: isPriority,
         _score: score,
         _conf: conf,
-        _signal: String(raw.signal_type || raw.signal || (isPriority ? 'Priority' : 'Direct Tender')).toLowerCase(),
-        _stage: String(raw.stage || raw.status || 'open').toLowerCase(),
-        _service: String(raw.service_type || raw.service || raw.category || 'Web & Mobile').toLowerCase(),
-        _budget: String(raw.budget || raw.hps || raw.value || '-'),
-        _contact: String(raw.contact || raw.email || raw.phone || ''),
-        _url: String(raw.url || raw.link || ''),
-        _date: String(raw.published_at || raw.created_at || raw.scraped_at || '')
+        _signal: pickFirst(obj, ['signal_type', 'signal', 'jenis_sinyal'], isPriority ? 'Priority' : 'Direct Tender').toLowerCase(),
+        _stage: pickFirst(obj, ['stage', 'status', 'tahap'], 'open').toLowerCase(),
+        _service: pickFirst(obj, ['service_type', 'service', 'category', 'layanan'], 'Web & Mobile').toLowerCase(),
+        _budget: pickFirst(obj, ['budget', 'hps', 'pagu', 'value', 'nilai'], '-'),
+        _contact: pickFirst(obj, ['contact', 'kontak', 'email', 'phone'], ''),
+        _url: pickFirst(obj, ['url', 'link', 'source_url'], ''),
+        _date: pickFirst(obj, ['published_at', 'created_at', 'scraped_at', 'tanggal'], '')
     };
 }
 
 async function loadProjectsFromDb() {
-    setStatus('Memuat peluang project dari database...');
+    setStatus('Memuat peluang project dari server...');
     try {
         const payload = await ddcFetchWithFallback([
-            '/api/v1/project/list?limit=300',
-            '/api/v1/warehouse/projects?limit=300',
-            '/api/v1/warehouse/data?domain=project&limit=300'
+            '/api/v1/project/records?limit=500',
+            '/api/v1/project/list?limit=500',
+            '/api/v1/warehouse/records?domain=project&limit=500'
         ]);
-        let list = Array.isArray(payload) ? payload : (payload.data || payload.projects || payload.items || []);
-        if (!list.length && window.DDC_DUMMY_DATA) {
-            list = window.DDC_DUMMY_DATA.projects || [];
-        }
+        const list = Array.isArray(payload) ? payload : (payload.records || payload.data || payload.projects || payload.items || []);
         DDC_STATE.allProjects = list.map(normalizeProject);
         ddcApplyProjectAll();
     } catch (err) {
-        setStatus(`Gagal memuat project: ${err.message}`);
+        setStatus(`Gagal memuat project dari server: ${err.message}`);
     }
 }
 
@@ -1444,7 +1521,6 @@ function ddcApplyProjectAll() {
 
     DDC_STATE.filteredProjects = filtered;
 
-    // Update KPI Cards
     const fixCnt = filtered.filter(p => p._conf.includes('fix')).length;
     const fiftyCnt = filtered.filter(p => p._conf.includes('fifty')).length;
     const noCnt = filtered.filter(p => p._conf.includes('tidak')).length;
@@ -1456,7 +1532,6 @@ function ddcApplyProjectAll() {
     document.getElementById('pkpi-total').textContent = `${filtered.length} total`;
     document.getElementById('pkpi-avg').textContent = `${avgScore}%`;
 
-    // Update 3 Automated Project Insight Cards
     const best = [...filtered].sort((a, b) => b._score - a._score)[0];
     document.getElementById('ins-proj-best').textContent = best ? `${best._title} (${best._score}%)` : 'Belum ada peluang cocok';
     document.getElementById('ins-proj-best-sub').textContent = best ? `Klien: ${best._client} · Sumber: ${best._source}` : 'Ubah kombinasi filter atau jalankan Hunt baru.';
@@ -1473,7 +1548,6 @@ function ddcApplyProjectAll() {
     document.getElementById('ins-proj-stack').textContent = topServ ? `${topServ[0].toUpperCase()} (${topServ[1]} peluang)` : '-';
     document.getElementById('ins-proj-source').textContent = topSrc ? `${topSrc[0]} (${topSrc[1]} leads)` : '-';
 
-    // Update Tier Counts
     const prioRows = filtered.filter(p => p._isPriority);
     const secRows = filtered.filter(p => !p._isPriority);
     document.getElementById('proj-tier-count-priority').textContent = prioRows.length;
@@ -1481,7 +1555,7 @@ function ddcApplyProjectAll() {
 
     renderProjectTable();
     renderProjectCharts(filtered);
-    setStatus(`Tersaring ${filtered.length} peluang project (${prioRows.length} Priority, ${secRows.length} Secondary).`);
+    setStatus(`Tersaring ${filtered.length} peluang project dari server (${prioRows.length} Priority, ${secRows.length} Secondary).`);
 }
 
 function ddcSetProjectTier(tier) {
@@ -1625,10 +1699,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     initRegionSelectors();
-    await loadSystemAndCronStatus();
-    await loadWarehouseRecords('berita');
 
-    // Resolve initial route / ?tab= query parameter
     const path = window.location.pathname;
     const tabParam = new URLSearchParams(window.location.search).get('tab');
     let initialView = 'overview';
@@ -1639,4 +1710,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     else if (path.includes('/bank')) initialView = 'bank';
 
     ddcSwitchView(initialView);
+    await loadSystemAndCronStatus();
+    await loadWarehouseRecords('berita');
 });
