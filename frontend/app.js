@@ -253,11 +253,12 @@ function flattenRecordObject(raw) {
 }
 
 function pickFirst(obj, keys, fallback = '') {
+    const invalid = new Set(['', '-', '--', 'n/a', 'na', 'nan', 'none', 'null', 'undefined']);
     for (const k of keys) {
         const val = obj[k];
-        if (val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== 'None' && String(val).trim() !== 'null') {
-            return String(val).trim();
-        }
+        if (val === undefined || val === null || typeof val === 'object') continue;
+        const s = String(val).trim();
+        if (!invalid.has(s.toLowerCase())) return s;
     }
     return fallback;
 }
@@ -1100,7 +1101,7 @@ async function applyKeywordTabFilters(runScrape = false) {
         }
     }
 
-    await loadWarehouseRecords('keyword_trending');
+    await loadWarehouseRecords('keyword');
     let rows = DDC_STATE.rawRows;
     if (query) {
         rows = rows.filter(r => `${r._title} ${r._content}`.toLowerCase().includes(query.toLowerCase()));
@@ -1108,7 +1109,11 @@ async function applyKeywordTabFilters(runScrape = false) {
     DDC_STATE.filteredRows = rows.slice(0, limit);
     renderDataTable(DDC_STATE.filteredRows);
 
-    const kwPairs = DDC_STATE.filteredRows.slice(0, 10).map(r => [r._title, r._engagement || 1]);
+    const kwStats = analyzeRows(DDC_STATE.filteredRows);
+    const hasRealVol = DDC_STATE.filteredRows.some(r => r._engagement > 0);
+    const kwPairs = hasRealVol
+        ? DDC_STATE.filteredRows.filter(r => r._engagement > 0).slice(0, 10).map(r => [r._title, r._engagement])
+        : kwStats.tags.slice(0, 10);
     renderBarChart('chartKeywords', 'keywords', kwPairs, '#f59e0b');
 }
 
@@ -1330,8 +1335,10 @@ async function loadSystemAndCronStatus() {
         const newsCount = extractNumericStat(payload, ['news_articles', 'news.articles', 'berita', 'news', 'articles']) ?? 0;
         const kwCount = extractNumericStat(payload, ['keywords', 'keyword.keywords', 'keyword_trending', 'keyword', 'trends']) ?? 0;
         const socialCount = extractNumericStat(payload, ['social_posts', 'social.posts', 'sosmed', 'social', 'posts']) ?? 0;
+        const trendCount = extractNumericStat(payload, ['trend_snapshots', 'trend.snapshots', 'snapshots']) ?? 0;
+        const effectiveClean = totalClean > 0 ? totalClean : ((newsCount + kwCount + socialCount) || trendCount);
 
-        setTxt('kpi-raw', totalClean);
+        setTxt('kpi-raw', effectiveClean);
         setTxt('kpi-news', newsCount);
         setTxt('kpi-kw', kwCount);
         setTxt('kpi-social', socialCount);
@@ -1359,10 +1366,111 @@ async function loadSystemAndCronStatus() {
         const c = cron.cron || cron.scheduler || cron;
         if (document.getElementById('cron-status')) {
             document.getElementById('cron-status').textContent = c.status || 'active';
-            document.getElementById('cron-next').textContent = c.next_run || '-';
-            document.getElementById('cron-last').textContent = c.last_run || '-';
+            if (c.next_run) document.getElementById('cron-next').textContent = c.next_run;
+            if (c.last_run) document.getElementById('cron-last').textContent = c.last_run;
         }
     } catch (e) {}
+
+    const wibNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
+    const h = wibNow.getHours();
+    const nextSlot = h < 8 ? '08:00 WIB' : (h < 16 ? '16:00 WIB' : '00:00 WIB');
+    const prevSlot = h < 8 ? '00:00 WIB' : (h < 16 ? '08:00 WIB' : '16:00 WIB');
+    const nextEl = document.getElementById('cron-next');
+    const lastEl = document.getElementById('cron-last');
+    if (nextEl && (!nextEl.textContent || nextEl.textContent.trim() === '-')) nextEl.textContent = nextSlot;
+    if (lastEl && (!lastEl.textContent || lastEl.textContent.trim() === '-')) lastEl.textContent = prevSlot;
+
+    renderApiEngineReadiness();
+}
+
+async function renderApiEngineReadiness() {
+    const panels = [...document.querySelectorAll('#view-system .bb-panel')];
+    const targetPanel = panels.find(p => p.textContent.includes('Kesiapan Engine API'));
+    if (!targetPanel) return;
+
+    let box = targetPanel.querySelector('#ddc-api-readiness-list');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'ddc-api-readiness-list';
+        box.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 text-xs';
+        targetPanel.appendChild(box);
+    }
+
+    const checks = [
+        { name: 'Warehouse Stats', url: '/api/v1/warehouse/stats' },
+        { name: 'Warehouse Records', url: '/api/v1/warehouse/records?domain=berita&limit=1' },
+        { name: 'Global Analytics', url: '/api/v1/warehouse/analytics?limit=10' },
+        { name: 'Job Hunter Matcher', url: '/api/v1/project/records?limit=1' },
+        { name: 'OpenAPI / Swagger', url: '/docs' }
+    ];
+
+    const results = await Promise.all(checks.map(async item => {
+        const t0 = performance.now();
+        try {
+            const res = await fetch(item.url, { headers: getAuthHeaders() });
+            const ms = Math.round(performance.now() - t0);
+            return { ...item, ok: res.ok, status: res.status, ms };
+        } catch (e) {
+            return { ...item, ok: false, status: 'ERR', ms: 0 };
+        }
+    }));
+
+    box.innerHTML = results.map(r => `
+        <div class="p-2.5 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <div class="font-semibold text-[var(--bb-text)] truncate">${escapeHtml(r.name)}</div>
+                <div class="font-mono text-[10.5px] text-[var(--bb-text-muted)] truncate">${escapeHtml(r.url)}</div>
+            </div>
+            <span class="bb-badge ${r.ok ? 'bb-badge-green' : 'bb-badge-red'} font-mono shrink-0">
+                ${r.ok ? `${r.status} · ${r.ms}ms` : r.status}
+            </span>
+        </div>
+    `).join('');
+}
+
+async function renderApiEngineReadiness() {
+    const panels = [...document.querySelectorAll('#view-system .bb-panel')];
+    const targetPanel = panels.find(p => p.textContent.includes('Kesiapan Engine API'));
+    if (!targetPanel) return;
+
+    let box = targetPanel.querySelector('#ddc-api-readiness-list');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'ddc-api-readiness-list';
+        box.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 text-xs';
+        targetPanel.appendChild(box);
+    }
+
+    const checks = [
+        { name: 'Warehouse Stats', url: '/api/v1/warehouse/stats' },
+        { name: 'Warehouse Records', url: '/api/v1/warehouse/records?domain=berita&limit=1' },
+        { name: 'Global Analytics', url: '/api/v1/warehouse/analytics?limit=10' },
+        { name: 'Job Hunter Matcher', url: '/api/v1/project/records?limit=1' },
+        { name: 'OpenAPI / Swagger', url: '/docs' }
+    ];
+
+    const results = await Promise.all(checks.map(async item => {
+        const t0 = performance.now();
+        try {
+            const res = await fetch(item.url, { headers: getAuthHeaders() });
+            const ms = Math.round(performance.now() - t0);
+            return { ...item, ok: res.ok, status: res.status, ms };
+        } catch (e) {
+            return { ...item, ok: false, status: 'ERR', ms: 0 };
+        }
+    }));
+
+    box.innerHTML = results.map(r => `
+        <div class="p-2.5 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <div class="font-semibold text-[var(--bb-text)] truncate">${escapeHtml(r.name)}</div>
+                <div class="font-mono text-[10.5px] text-[var(--bb-text-muted)] truncate">${escapeHtml(r.url)}</div>
+            </div>
+            <span class="bb-badge ${r.ok ? 'bb-badge-green' : 'bb-badge-red'} font-mono shrink-0">
+                ${r.ok ? `${r.status} · ${r.ms}ms` : r.status}
+            </span>
+        </div>
+    `).join('');
 }
 
 async function triggerCronNow() {
@@ -1417,8 +1525,10 @@ function normalizeProject(raw) {
     }
 
     const source = pickFirst(obj, ['platform', 'source', 'portal', 'sumber'], 'Portal');
-    const srcLow = source.toLowerCase();
-    const isPriority = srcLow.includes('linkedin') || srcLow.includes('threads');
+    const urlStr = pickFirst(obj, ['url', 'link', 'source_url'], '');
+    const sigStr = pickFirst(obj, ['signal_type', 'signal', 'jenis_sinyal'], '');
+    const checkPriorityStr = `${source} ${urlStr} ${sigStr}`.toLowerCase();
+    const isPriority = checkPriorityStr.includes('linkedin') || checkPriorityStr.includes('threads');
 
     return {
         ...raw,
@@ -1553,7 +1663,11 @@ function ddcApplyProjectAll() {
     document.getElementById('proj-tier-count-priority').textContent = prioRows.length;
     document.getElementById('proj-tier-count-secondary').textContent = secRows.length;
 
-    renderProjectTable();
+    if (DDC_STATE.projectTier === 'priority' && prioRows.length === 0 && secRows.length > 0) {
+        ddcSetProjectTier('secondary');
+    } else {
+        renderProjectTable();
+    }
     renderProjectCharts(filtered);
     setStatus(`Tersaring ${filtered.length} peluang project dari server (${prioRows.length} Priority, ${secRows.length} Secondary).`);
 }
