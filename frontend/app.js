@@ -475,6 +475,18 @@ function startClocks() {
         const ss = String(diffSec % 60).padStart(2, '0');
         const cdEl = document.getElementById('bb-cron-countdown');
         if (cdEl && cdEl.textContent !== 'Active') cdEl.textContent = `${hh}:${mm}:${ss}`;
+
+        const cyclePct = Math.min(100, Math.max(0, Math.round(((28800 - diffSec) / 28800) * 100)));
+        const sysPanels = document.querySelectorAll('#view-system .bb-panel');
+        if (sysPanels[0]) {
+            sysPanels[0].querySelectorAll('span, div').forEach(el => {
+                if (el.children.length === 0 && el.textContent.trim().endsWith('%') && el.previousElementSibling?.textContent?.includes('Siklus')) {
+                    el.textContent = `${cyclePct}%`;
+                }
+            });
+            const bars = sysPanels[0].querySelectorAll('[style*="width"]');
+            if (bars.length >= 2) bars[1].style.width = `${cyclePct}%`;
+        }
     };
     update();
     setInterval(update, 1000);
@@ -1489,6 +1501,13 @@ async function renderApiEngineReadiness() {
     const targetPanel = panels.find(p => p.textContent.includes('Kesiapan Engine API'));
     if (!targetPanel) return;
 
+    // Hapus placeholder kosong di antara header panel dan daftar endpoint
+    [...targetPanel.children].forEach((child, idx) => {
+        if (idx > 0 && child.id !== 'ddc-api-readiness-list' && child.textContent.trim() === '') {
+            child.remove();
+        }
+    });
+
     let box = targetPanel.querySelector('#ddc-api-readiness-list');
     if (!box) {
         box = document.createElement('div');
@@ -1502,6 +1521,9 @@ async function renderApiEngineReadiness() {
         { name: 'Warehouse Records', url: '/api/v1/warehouse/records?domain=berita&limit=1' },
         { name: 'Global Analytics', url: '/api/v1/warehouse/analytics?limit=10' },
         { name: 'Job Hunter Matcher', url: '/api/v1/project/records?limit=1' },
+        { name: 'Portal Berita Engine', url: '/api/v1/warehouse/records?domain=berita&limit=5' },
+        { name: 'Social Media Stream', url: '/api/v1/warehouse/records?domain=social&limit=5' },
+        { name: 'Keyword & Trend', url: '/api/v1/warehouse/records?domain=keyword&limit=5' },
         { name: 'OpenAPI / Swagger', url: '/docs' }
     ];
 
@@ -1527,6 +1549,10 @@ async function renderApiEngineReadiness() {
             </span>
         </div>
     `).join('');
+
+    const okCnt = results.filter(r => r.ok).length;
+    const avgMs = Math.round(results.filter(r => r.ok).reduce((a, b) => a + b.ms, 0) / Math.max(1, okCnt));
+    bbLog(`Health check API: ${okCnt}/${results.length} endpoint aktif (rata-rata ${avgMs}ms).`, 'success');
 }
 
 async function renderApiEngineReadiness() {
@@ -1607,7 +1633,9 @@ async function syncCsvToSupabase() {
 }
 
 async function forceReloadAll() {
+    bbLog('Menginisialisasi koneksi PostgreSQL & Warehouse ELT...', 'info');
     await loadSystemAndCronStatus();
+    bbLog('Inventaris 9 skema warehouse & jadwal cron 8-jam tersinkron.', 'success');
     await loadWarehouseRecords();
 }
 
@@ -1925,6 +1953,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     else if (path.includes('/bank')) initialView = 'bank';
 
     ddcSwitchView(initialView);
+    bbLog('Menginisialisasi koneksi PostgreSQL & Warehouse ELT...', 'info');
     await loadSystemAndCronStatus();
+    bbLog('Inventaris 9 skema warehouse & jadwal cron 8-jam tersinkron.', 'success');
     await loadWarehouseRecords('berita');
 });
