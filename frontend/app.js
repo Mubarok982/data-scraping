@@ -1498,12 +1498,25 @@ async function loadSystemAndCronStatus() {
 
 async function renderApiEngineReadiness() {
     const panels = [...document.querySelectorAll('#view-system .bb-panel')];
-    const targetPanel = panels.find(p => p.textContent.includes('Kesiapan Engine API'));
+    const targetPanel = panels.find(p =>
+        p.textContent.includes('Service & API Pulse') || p.textContent.includes('Kesiapan Engine API')
+    );
     if (!targetPanel) return;
 
-    // Hapus placeholder kosong di antara header panel dan daftar endpoint
+    // Pastikan panel rata atas (flex-col justify-start) tanpa ruang kosong di tengah
+    targetPanel.style.display = 'flex';
+    targetPanel.style.flexDirection = 'column';
+    targetPanel.style.justifyContent = 'flex-start';
+
+    const headerEl = targetPanel.firstElementChild;
+    if (headerEl) {
+        headerEl.classList.remove('mb-4', 'mb-6');
+        headerEl.style.marginBottom = '10px';
+    }
+
+    // Hapus semua elemen lama di bawah header (termasuk canvas/wrapper kosong yang mendorong card ke bawah)
     [...targetPanel.children].forEach((child, idx) => {
-        if (idx > 0 && child.id !== 'ddc-api-readiness-list' && child.textContent.trim() === '') {
+        if (idx > 0 && child.id !== 'ddc-api-readiness-list') {
             child.remove();
         }
     });
@@ -1512,9 +1525,10 @@ async function renderApiEngineReadiness() {
     if (!box) {
         box = document.createElement('div');
         box.id = 'ddc-api-readiness-list';
-        box.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 text-xs';
         targetPanel.appendChild(box);
     }
+    box.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs';
+    box.style.marginTop = '0';
 
     const checks = [
         { name: 'Warehouse Stats', url: '/api/v1/warehouse/stats' },
@@ -1539,7 +1553,7 @@ async function renderApiEngineReadiness() {
     }));
 
     box.innerHTML = results.map(r => `
-        <div class="p-2.5 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] flex items-center justify-between gap-2">
+        <div class="px-3 py-2 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] flex items-center justify-between gap-2">
             <div class="min-w-0">
                 <div class="font-semibold text-[var(--bb-text)] truncate">${escapeHtml(r.name)}</div>
                 <div class="font-mono text-[10.5px] text-[var(--bb-text-muted)] truncate">${escapeHtml(r.url)}</div>
@@ -1552,7 +1566,7 @@ async function renderApiEngineReadiness() {
 
     const okCnt = results.filter(r => r.ok).length;
     const avgMs = Math.round(results.filter(r => r.ok).reduce((a, b) => a + b.ms, 0) / Math.max(1, okCnt));
-    bbLog(`Health check API: ${okCnt}/${results.length} endpoint aktif (rata-rata ${avgMs}ms).`, 'success');
+    bbLog(`Service & API Pulse: ${okCnt}/${results.length} endpoint sehat (rata-rata ${avgMs}ms).`, 'success');
 }
 
 async function renderApiEngineReadiness() {
