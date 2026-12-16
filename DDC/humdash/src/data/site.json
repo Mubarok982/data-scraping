@@ -1,0 +1,326 @@
+{
+  "name": "HumDash",
+  "description": "A free admin dashboard template built with Hummingbird UI and Tailwind CSS.",
+  "user": {
+    "name": "Cole Dean",
+    "role": "Admin",
+    "avatar": "images/avatar_1.webp"
+  },
+  "notifications": [
+    {
+      "icon": "package",
+      "color": "primary",
+      "title": "New order #10293",
+      "time": "2 min ago"
+    },
+    {
+      "icon": "users",
+      "color": "success",
+      "title": "12 new users signed up",
+      "time": "1 hour ago"
+    },
+    {
+      "icon": "clock",
+      "color": "warning",
+      "title": "5 orders are pending",
+      "time": "3 hours ago"
+    }
+  ],
+  "languages": ["English", "Français", "Español", "Deutsch"],
+  "nav": [
+    {
+      "items": [
+        {
+          "page": "dashboard",
+          "name": "Dashboard",
+          "icon": "layout-dashboard",
+          "href": "index.html"
+        },
+        {
+          "name": "Authentication",
+          "icon": "lock-keyhole",
+          "children": [
+            {
+              "name": "Sign In",
+              "href": "signin.html"
+            },
+            {
+              "name": "Sign Up",
+              "href": "signup.html"
+            },
+            {
+              "name": "Sign Out",
+              "href": "signout.html"
+            }
+          ]
+        },
+        {
+          "name": "Products",
+          "icon": "package"
+        },
+        {
+          "name": "Favorites",
+          "icon": "heart"
+        },
+        {
+          "name": "Inbox",
+          "icon": "inbox"
+        },
+        {
+          "name": "Order Lists",
+          "icon": "list-ordered"
+        },
+        {
+          "name": "Product Stock",
+          "icon": "boxes"
+        }
+      ]
+    },
+    {
+      "label": "Pages",
+      "items": [
+        {
+          "name": "Pricing",
+          "icon": "tag"
+        },
+        {
+          "name": "Calender",
+          "icon": "calendar"
+        },
+        {
+          "name": "To-Do",
+          "icon": "list-todo"
+        },
+        {
+          "name": "Contact",
+          "icon": "contact"
+        },
+        {
+          "name": "Invoice",
+          "icon": "file-text"
+        },
+        {
+          "name": "UI Elements",
+          "icon": "layout-grid"
+        },
+        {
+          "name": "Team",
+          "icon": "users"
+        },
+        {
+          "name": "Table",
+          "icon": "table"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "name": "Settings",
+          "icon": "settings"
+        },
+        {
+          "name": "Logout",
+          "icon": "log-out",
+          "href": "signout.html"
+        }
+      ]
+    }
+  ],
+  "stats": [
+    {
+      "title": "Total Revenue",
+      "icon": "circle-dollar-sign",
+      "value": "$89K",
+      "color": "primary",
+      "up": true,
+      "change": "12.5%",
+      "bars": [30, 42, 64, 86, 62, 70, 58, 100, 84, 60, 74, 48],
+      "peak": 7
+    },
+    {
+      "title": "Orders",
+      "icon": "shopping-bag",
+      "value": "10.3K",
+      "color": "success",
+      "up": true,
+      "change": "3.1%",
+      "bars": [26, 46, 72, 56, 50, 58, 50, 66, 48, 100, 58, 38],
+      "peak": 9
+    },
+    {
+      "title": "New Customers",
+      "icon": "users",
+      "value": "1,840",
+      "color": "warning",
+      "up": true,
+      "change": "2.4%",
+      "bars": [40, 58, 76, 46, 64, 50, 62, 78, 100, 60, 82, 52],
+      "peak": 8
+    },
+    {
+      "title": "Conversion Rate",
+      "icon": "chart-column",
+      "value": "3.24%",
+      "color": "info",
+      "up": false,
+      "change": "0.4%",
+      "bars": [52, 64, 48, 70, 100, 58, 66, 44, 72, 54, 62, 46],
+      "peak": 4
+    }
+  ],
+  "categories": [
+    {
+      "name": "Electronics",
+      "value": 35600,
+      "amount": "$35,600",
+      "percent": 40,
+      "color": "primary"
+    },
+    {
+      "name": "Fashion",
+      "value": 22250,
+      "amount": "$22,250",
+      "percent": 25,
+      "color": "success"
+    },
+    {
+      "name": "Home & Living",
+      "value": 17800,
+      "amount": "$17,800",
+      "percent": 20,
+      "color": "warning"
+    },
+    {
+      "name": "Sports",
+      "value": 13350,
+      "amount": "$13,350",
+      "percent": 15,
+      "color": "secondary"
+    }
+  ],
+  "topProducts": [
+    {
+      "name": "Apple Watch",
+      "category": "Wearables",
+      "icon": "watch",
+      "color": "primary",
+      "sold": "1,248",
+      "revenue": "$498,700",
+      "percent": 92
+    },
+    {
+      "name": "Smartphone X",
+      "category": "Phones",
+      "icon": "smartphone",
+      "color": "info",
+      "sold": "986",
+      "revenue": "$887,400",
+      "percent": 78
+    },
+    {
+      "name": "Wireless Headphones",
+      "category": "Audio",
+      "icon": "headphones",
+      "color": "secondary",
+      "sold": "864",
+      "revenue": "$129,600",
+      "percent": 66
+    },
+    {
+      "name": "Laptop Pro 14",
+      "category": "Computers",
+      "icon": "laptop",
+      "color": "warning",
+      "sold": "512",
+      "revenue": "$716,800",
+      "percent": 45
+    },
+    {
+      "name": "Mirrorless Camera",
+      "category": "Cameras",
+      "icon": "camera",
+      "color": "success",
+      "sold": "338",
+      "revenue": "$304,200",
+      "percent": 30
+    }
+  ],
+  "months": [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December"
+  ],
+  "currentMonth": "October",
+  "products": [
+    {
+      "name": "Apple Watch",
+      "sku": "WCH-1042",
+      "category": "Wearables",
+      "icon": "watch",
+      "color": "primary",
+      "price": "$399.00",
+      "stock": 423,
+      "sold": "1,248",
+      "status": "In stock",
+      "statusColor": "success"
+    },
+    {
+      "name": "Wireless Headphones",
+      "sku": "AUD-2210",
+      "category": "Audio",
+      "icon": "headphones",
+      "color": "secondary",
+      "price": "$149.00",
+      "stock": 18,
+      "sold": "864",
+      "status": "Low stock",
+      "statusColor": "warning"
+    },
+    {
+      "name": "Smartphone X",
+      "sku": "PHN-3307",
+      "category": "Phones",
+      "icon": "smartphone",
+      "color": "info",
+      "price": "$899.00",
+      "stock": 156,
+      "sold": "986",
+      "status": "In stock",
+      "statusColor": "success"
+    },
+    {
+      "name": "Laptop Pro 14",
+      "sku": "CMP-4120",
+      "category": "Computers",
+      "icon": "laptop",
+      "color": "warning",
+      "price": "$1,399.00",
+      "stock": 0,
+      "sold": "512",
+      "status": "Out of stock",
+      "statusColor": "danger"
+    },
+    {
+      "name": "Mirrorless Camera",
+      "sku": "CAM-5018",
+      "category": "Cameras",
+      "icon": "camera",
+      "color": "success",
+      "price": "$899.00",
+      "stock": 64,
+      "sold": "338",
+      "status": "In stock",
+      "statusColor": "success"
+    }
+  ]
+}

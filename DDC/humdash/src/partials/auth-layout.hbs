@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    {{> head}}
+  </head>
+  <body class="overflow-x-clip">
+    {{! full-screen looping background video (decorative); the clipped fixed wrapper keeps it out of page layout }}
+    <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+      <video
+        src="{{@root.root}}videos/blend.mp4"
+        class="absolute inset-0 size-full max-w-none object-cover"
+        autoplay
+        muted
+        loop
+        playsinline
+      ></video>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-icon fixed end-4 top-4 text-white"
+      data-theme-toggle-btn
+      aria-label="Toggle light/dark mode"
+    >
+      {{> icons/moon class="dark:hidden"}}
+      {{> icons/sun class="hidden dark:block"}}
+    </button>
+
+    <main class="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-12">
+      <div class="card w-full max-w-md border-0 bg-default shadow-lg">
+        <div class="card-body p-6 sm:p-8">
+          <div class="mb-6 flex justify-center">{{> logo}}</div>
+          {{> @partial-block}}
+        </div>
+      </div>
+      <p class="mb-0 text-center text-sm text-white/70">
+        &copy; {{year}} {{@root.site.name}} &middot; Powered by
+        <a href="https://hbui.dev" target="_blank" rel="noopener" class="font-medium text-white no-underline hover:underline">Hummingbird UI</a>
+      </p>
+    </main>
+
+    <script type="module" src="/src/js/main.js"></script>
+  </body>
+</html>

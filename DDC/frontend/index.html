@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DDC — Data Intelligence Portal</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem('ddc_theme');
+                if (saved === 'light') {
+                    document.documentElement.classList.remove('dark');
+                } else {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link rel="stylesheet" href="/styles.css?v=20261216_v5">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%234f46e5%22/><text y=%22.68em%22 x=%2228%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2256%22 fill=%22%23ffffff%22>D</text></svg>">
+</head>
+
+<body data-page="dashboard" class="min-h-screen antialiased selection:bg-indigo-500/20">
+
+<!-- Mobile Sidebar Overlay -->
+<div id="ddc-sidebar-overlay" onclick="ddcToggleMobileSidebar(false)"
+     class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"></div>
+
+<!-- =========================================================================
+     10-MENU STRUCTURED SIDEBAR
+     ========================================================================= -->
+<aside id="ddc-sidebar"
+       class="fixed inset-y-0 left-0 z-50 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <div class="p-4 overflow-y-auto space-y-5">
+        <div class="flex items-center justify-between gap-2">
+            <a href="/dashboard/supabase" onclick="return ddcSwitchView('overview', event)"
+               class="flex items-center gap-2.5 no-underline">
+                <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+                    D
+                </div>
+                <div>
+                    <div class="text-sm font-bold tracking-tight text-[var(--bb-text)] leading-none">DDC Portal</div>
+                    <div class="text-[11px] text-[var(--bb-text-muted)] mt-0.5">Data Intelligence</div>
+                </div>
+            </a>
+            <button type="button"
+                    onclick="window.innerWidth < 1024 ? ddcToggleMobileSidebar(false) : ddcToggleDesktopSidebar()"
+                    title="Sembunyikan Sidebar"
+                    class="p-1.5 rounded-lg text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] hover:bg-[var(--bb-bg-elev)] transition">
+                <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Group 1: Ringkasan & Analitik -->
+        <div class="space-y-1">
+            <div class="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--bb-text-dim)]">Ringkasan &amp; Insight</div>
+            <a href="/dashboard/supabase" data-ddc-view="overview" onclick="return ddcSwitchView('overview', event)" class="ddc-sb-item bb-fkey-active">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Overview</span>
+                </span>
+            </a>
+            <a href="/dashboard/supabase?tab=explorer" data-ddc-view="explorer" onclick="return ddcSwitchView('explorer', event)" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="table-2" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Data Explorer</span>
+                </span>
+            </a>
+            <a href="/dashboard/supabase?tab=insights" data-ddc-view="insights" onclick="return ddcSwitchView('insights', event)" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="map-pinned" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Sentimen &amp; Wilayah</span>
+                </span>
+            </a>
+            <a href="/analytics" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="pie-chart" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Global Analytics</span>
+                </span>
+            </a>
+        </div>
+
+        <!-- Group 2: Sumber Data & Scraper -->
+        <div class="space-y-1">
+            <div class="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--bb-text-dim)]">Sumber &amp; Scraper</div>
+            <a href="/dashboard/berita" data-ddc-view="berita" onclick="return ddcSwitchView('berita', event)" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="newspaper" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Portal Berita</span>
+                </span>
+            </a>
+            <a href="/dashboard/sosmed" data-ddc-view="sosmed" onclick="return ddcSwitchView('sosmed', event)" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="share-2" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Social Media</span>
+                </span>
+            </a>
+            <a href="/dashboard/keyword" data-ddc-view="keyword" onclick="return ddcSwitchView('keyword', event)" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="trending-up" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Keyword &amp; Trend</span>
+                </span>
+            </a>
+            <a href="/dashboard/bank" data-ddc-view="bank" onclick="return ddcSwitchView('bank', event)" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="folder-archive" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Bank Data (CSV)</span>
+                </span>
+            </a>
+        </div>
+
+        <!-- Group 3: Peluang & Operasional -->
+        <div class="space-y-1">
+            <div class="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--bb-text-dim)]">Peluang &amp; Sistem</div>
+            <a href="/dashboard/project" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="briefcase" class="w-4 h-4 shrink-0 text-emerald-500"></i>
+                    <span class="truncate">Job Hunter</span>
+                </span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500">FIT</span>
+            </a>
+            <a href="/dashboard/supabase?tab=system" data-ddc-view="system" onclick="return ddcSwitchView('system', event)" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="server-cog" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Sistem &amp; Cron</span>
+                </span>
+            </a>
+        </div>
+    </div>
+
+    <div class="p-4 border-t border-[var(--bb-border)]">
+        <a href="/dashboard/supabase?tab=system" onclick="return ddcSwitchView('system', event)"
+           class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] hover:border-[var(--bb-border-strong)] text-xs no-underline transition">
+            <span class="flex items-center gap-2 font-medium text-[var(--bb-text)]">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                Auto-Sync
+            </span>
+            <span id="bb-cron-countdown" class="font-mono text-[11px] text-[var(--bb-text-muted)] tabular-nums">--:--:--</span>
+        </a>
+    </div>
+</aside>
+
+<!-- =========================================================================
+     CLEAN TOP HEADER BAR
+     ========================================================================= -->
+<header class="sticky top-0 z-40 border-b border-[var(--bb-border)] bg-[var(--bb-bg)]/90 backdrop-blur-md">
+    <div class="px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <button type="button" onclick="ddcToggleMobileSidebar(true)" aria-label="Buka Sidebar"
+                    class="lg:hidden p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] text-[var(--bb-text)]">
+                <i data-lucide="menu" class="w-4 h-4"></i>
+            </button>
+            <button type="button" id="ddc-sidebar-reopen" onclick="ddcToggleDesktopSidebar()" title="Tampilkan Sidebar"
+                    class="hidden p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] text-[var(--bb-text)]">
+                <i data-lucide="panel-left-open" class="w-4 h-4"></i>
+            </button>
+
+            <div class="min-w-0">
+                <h1 id="ddc-page-title" class="text-sm sm:text-base font-bold text-[var(--bb-text)] tracking-tight truncate">
+                    Overview &amp; Executive Insights
+                </h1>
+                <p id="ddc-page-desc" class="hidden md:block text-xs text-[var(--bb-text-muted)] truncate">
+                    Ringkasan otomatis kondisi data warehouse, sentimen publik, dan tren isu terkini.
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <div class="relative hidden sm:block w-56 md:w-72">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-[var(--bb-text-dim)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="bb-cmd-input" type="text" autocomplete="off" spellcheck="false"
+                       placeholder="Cari cepat atau perintah (/)..."
+                       class="bb-input !pl-8 !pr-10 !py-1.5 !text-xs">
+                <button type="button" id="bb-cmd-go" onclick="bbRunCommandFromInput()"
+                        class="absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded text-[10px] font-mono text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] bg-[var(--bb-panel)] border border-[var(--bb-border)]">
+                    ↵
+                </button>
+                <div id="bb-cmd-ac" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 max-h-64 overflow-y-auto"></div>
+            </div>
+
+            <span id="bb-wib-clock" class="hidden xl:inline-block font-mono text-xs text-[var(--bb-text-muted)] px-2 tabular-nums">
+                --:--:-- WIB
+            </span>
+
+            <button type="button" id="ddc-theme-toggle" onclick="ddcToggleTheme()" title="Ganti Tema"
+                    class="p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] transition">
+                <i data-lucide="sun" class="w-4 h-4 hidden dark:inline text-amber-400"></i>
+                <i data-lucide="moon" class="w-4 h-4 inline dark:hidden"></i>
+            </button>
+
+            <button type="button" onclick="forceReloadAll()" title="Muat Ulang Data"
+                    class="p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] transition">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+
+            <a href="/docs" target="_blank" title="Swagger API Docs"
+               class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] text-xs font-medium text-[var(--bb-text)] transition">
+                <span>API</span>
+                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-[var(--bb-text-muted)]"></i>
+            </a>
+        </div>
+    </div>
+    <span id="bb-api-latency" class="hidden" aria-hidden="true">--ms</span>
+</header>
+
+<!-- =========================================================================
+     MAIN SINGLE-FOCUS WORKSPACE
+     ========================================================================= -->
+<main class="px-4 sm:px-6 py-5 space-y-5 max-w-[1480px] mx-auto">
+
+    <!-- Progress Indicator -->
+    <div id="scraper-progress-box" class="hidden p-3.5 rounded-xl bg-[var(--bb-panel)] border border-indigo-500/40 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+            <span id="scraper-progress-label" class="text-indigo-400 font-semibold">Memproses data...</span>
+            <span id="scraper-elapsed-timer" class="font-mono text-[11px] text-[var(--bb-text-muted)]">00:00</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-[var(--bb-bg-elev)] overflow-hidden">
+            <div id="scraper-progress-bar" class="h-full w-0 bg-indigo-500 transition-all duration-300"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-[var(--bb-text-muted)]">
+            <span id="scraper-progress-sub">Menghubungkan ke server...</span>
+            <span id="scraper-progress-pct" class="font-mono">0%</span>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         SHARED GLOBAL DATA FILTER BAR (Visible on Overview, Explorer, Insights)
+         ===================================================================== -->
+    <section id="global-data-filter-bar" class="bb-panel">
+        <div class="bb-panel-body space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div>
+                    <label for="sb-cat" class="bb-label">Domain Data</label>
+                    <select id="sb-cat" onchange="onDomainChange()" class="ddc-field">
+                        <option value="berita" selected>Portal Berita</option>
+                        <option value="keyword_trending">Keyword &amp; Trend</option>
+                        <option value="instagram">Instagram</option>
+                        <option value="tiktok">TikTok</option>
+                        <option value="facebook">Facebook</option>
+                        <option value="twitter">Twitter / X</option>
+                        <option value="threads">Threads</option>
+                        <option value="linkedin">LinkedIn</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="sb-news-cat" class="bb-label">Kategori Isu</label>
+                    <select id="sb-news-cat" onchange="applyClientFilters()" class="ddc-field">
+                        <option value="" selected>Semua Kategori</option>
+                        <option value="politik">Politik &amp; Pemerintahan</option>
+                        <option value="kebijakan">Kebijakan Publik</option>
+                        <option value="mbg">Makan Bergizi Gratis (MBG)</option>
+                        <option value="ikn">Ibu Kota Nusantara (IKN)</option>
+                        <option value="hukum">Hukum &amp; Keamanan</option>
+                        <option value="ekonomi">Ekonomi &amp; Investasi</option>
+                        <option value="energi">Energi &amp; Infrastruktur</option>
+                        <option value="lingkungan">Bencana &amp; Lingkungan</option>
+                        <option value="teknologi">Teknologi &amp; AI</option>
+                        <option value="kesehatan">Kesehatan &amp; Pendidikan</option>
+                        <option value="sosial">Sosial &amp; Kemasyarakatan</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="sb-prov" class="bb-label">Provinsi</label>
+                    <select id="sb-prov" onchange="onProvinceChange()" class="ddc-field">
+                        <option value="" selected>Semua Provinsi</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="sb-kab" class="bb-label">Kabupaten / Kota</label>
+                    <select id="sb-kab" onchange="applyClientFilters()" disabled class="ddc-field">
+                        <option value="" selected>Pilih provinsi dahulu</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="sb-time-preset" class="bb-label">Rentang Waktu</label>
+                    <select id="sb-time-preset" onchange="onTimePresetChange()" class="ddc-field">
+                        <option value="all" selected>Semua Waktu</option>
+                        <option value="1d">24 Jam Terakhir</option>
+                        <option value="3d">3 Hari Terakhir</option>
+                        <option value="7d">7 Hari Terakhir</option>
+                        <option value="30d">30 Hari Terakhir</option>
+                        <option value="custom">Pilih Tanggal Sendiri...</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Custom Date Range Row (Shown when "Pilih Tanggal Sendiri..." is active) -->
+            <div id="sb-custom-dates" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                    <label for="sb-date-from" class="bb-label">Dari Tanggal</label>
+                    <input id="sb-date-from" type="date" onchange="onCustomDateChange()" class="ddc-field">
+                </div>
+                <div>
+                    <label for="sb-date-to" class="bb-label">Sampai Tanggal</label>
+                    <input id="sb-date-to" type="date" onchange="onCustomDateChange()" class="ddc-field">
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                <input id="sb-search" type="text" oninput="applyClientFilters()"
+                       onkeydown="if(event.key==='Enter') executeAction(false)"
+                       placeholder="Filter kata kunci, judul, tokoh, instansi, atau #tagar..."
+                       class="ddc-field flex-1">
+                <div class="flex items-center gap-2">
+                    <input id="sb-limit" type="number" value="200" min="1" onchange="applyClientFilters()" title="Batas Baris" class="ddc-field !w-24">
+                    <button type="button" onclick="resetSearchFilter()" class="bb-btn">Reset Filter</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 1: OVERVIEW (CLEAN EXECUTIVE SUMMARY)
+         ===================================================================== -->
+    <section id="view-overview" class="space-y-5">
+        <!-- 4 Core KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div onclick="ddcSwitchView('explorer')" class="bb-kpi-cell cursor-pointer">
+                <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                    <span class="font-medium">Total Rekaman Bersih</span>
+                    <i data-lucide="layers" class="w-4 h-4 text-indigo-400"></i>
+                </div>
+                <div class="flex items-baseline justify-between mt-3">
+                    <span id="kpi-raw" class="text-2xl sm:text-3xl font-bold text-[var(--bb-text)] tabular-nums">0</span>
+                    <span class="text-xs text-indigo-400 font-medium">Explore →</span>
+                </div>
+            </div>
+
+            <div onclick="ddcSwitchView('berita')" class="bb-kpi-cell cursor-pointer">
+                <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                    <span class="font-medium">Portal Berita</span>
+                    <i data-lucide="newspaper" class="w-4 h-4 text-emerald-400"></i>
+                </div>
+                <div class="flex items-baseline justify-between mt-3">
+                    <span id="kpi-news" class="text-2xl sm:text-3xl font-bold text-[var(--bb-text)] tabular-nums">0</span>
+                    <span class="text-xs text-[var(--bb-text-dim)]">artikel</span>
+                </div>
+            </div>
+
+            <div onclick="ddcSwitchView('keyword')" class="bb-kpi-cell cursor-pointer">
+                <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                    <span class="font-medium">Keyword &amp; Trend</span>
+                    <i data-lucide="trending-up" class="w-4 h-4 text-amber-400"></i>
+                </div>
+                <div class="flex items-baseline justify-between mt-3">
+                    <span id="kpi-kw" class="text-2xl sm:text-3xl font-bold text-[var(--bb-text)] tabular-nums">0</span>
+                    <span class="text-xs text-[var(--bb-text-dim)]">topik</span>
+                </div>
+            </div>
+
+            <div onclick="ddcSwitchView('sosmed')" class="bb-kpi-cell cursor-pointer">
+                <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                    <span class="font-medium">Social Media</span>
+                    <i data-lucide="share-2" class="w-4 h-4 text-sky-400"></i>
+                </div>
+                <div class="flex items-baseline justify-between mt-3">
+                    <span id="kpi-social" class="text-2xl sm:text-3xl font-bold text-[var(--bb-text)] tabular-nums">0</span>
+                    <span class="text-xs text-[var(--bb-text-dim)]">postingan</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3 Automated Insight Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="ddc-insight-card">
+                <div class="flex items-center gap-2 text-xs font-semibold text-indigo-400">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>Isu &amp; Topik Paling Dominan</span>
+                </div>
+                <div id="ins-ov-topic" class="text-base font-bold text-[var(--bb-text)] leading-snug">
+                    Menganalisis topik utama...
+                </div>
+                <div id="ins-ov-topic-sub" class="text-xs text-[var(--bb-text-muted)]">
+                    Menghitung frekuensi kata kunci dari data terbaru.
+                </div>
+            </div>
+
+            <div class="ddc-insight-card">
+                <div class="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+                    <i data-lucide="activity" class="w-4 h-4"></i>
+                    <span>Sentimen Publik Terkini</span>
+                </div>
+                <div id="ins-ov-sentiment" class="text-base font-bold text-[var(--bb-text)] leading-snug">
+                    Menghitung polaritas sentimen...
+                </div>
+                <div id="ins-ov-sentiment-sub" class="text-xs text-[var(--bb-text-muted)]">
+                    Proporsi sentimen positif, netral, dan negatif.
+                </div>
+            </div>
+
+            <div class="ddc-insight-card">
+                <div class="flex items-center gap-2 text-xs font-semibold text-sky-400">
+                    <i data-lucide="map-pin" class="w-4 h-4"></i>
+                    <span>Konsentrasi Wilayah &amp; Peluang</span>
+                </div>
+                <div id="ins-ov-geo" class="text-base font-bold text-[var(--bb-text)] leading-snug">
+                    Memetakan sebaran lokasi...
+                </div>
+                <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                    <span id="ins-ov-geo-sub">Provinsi paling aktif diberitakan.</span>
+                    <a href="/dashboard/project" class="text-emerald-400 font-medium hover:underline">
+                        Job Hunter (<span id="kpi-project-hunter">Ready</span>) →
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2 Core Visual Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bb-panel">
+                <div class="bb-panel-header">
+                    <div>
+                        <span>Tren Volume Data Masuk</span>
+                        <span class="bb-panel-sub ml-2">Linimasa ingesti harian</span>
+                    </div>
+                </div>
+                <div class="bb-panel-body">
+                    <div class="h-60"><canvas id="chartOvTimeline"></canvas></div>
+                </div>
+            </div>
+
+            <div class="bb-panel">
+                <div class="bb-panel-header">
+                    <div>
+                        <span>Komposisi Sentimen</span>
+                        <span class="bb-panel-sub ml-2">Positif · Netral · Negatif</span>
+                    </div>
+                </div>
+                <div class="bb-panel-body">
+                    <div class="h-60"><canvas id="chartOvSentiment"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top 5 Highlights -->
+        <div class="bb-panel">
+            <div class="bb-panel-header">
+                <span>5 Sorotan Data Terbaru (Sesuai Filter)</span>
+                <button type="button" onclick="ddcSwitchView('explorer')" class="bb-btn !py-1 !px-3 !text-xs">
+                    Lihat Tabel Lengkap →
+                </button>
+            </div>
+            <div id="ov-recent-list" class="divide-y divide-[var(--bb-border)] text-xs">
+                <div class="p-6 text-center text-[var(--bb-text-muted)]">Memuat sorotan terbaru...</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 2: DATA EXPLORER (INSIGHT BANNER + FULL-WIDTH TABLE)
+         ===================================================================== -->
+    <section id="view-explorer" class="hidden space-y-4">
+        <div class="ddc-insight-banner">
+            <div class="flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+                <span id="ins-explorer-text">Memuat ringkasan insight data...</span>
+            </div>
+            <button type="button" onclick="ddcSwitchView('insights')" class="text-xs font-semibold text-indigo-400 hover:underline">
+                Lihat Grafik Sentimen &amp; Wilayah →
+            </button>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 3: SENTIMEN & WILAYAH (DEDICATED VISUAL INSIGHTS)
+         ===================================================================== -->
+    <section id="view-insights" class="hidden space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="ddc-insight-card">
+                <div class="text-xs font-medium text-[var(--bb-text-muted)]">Wilayah Paling Aktif</div>
+                <div id="ins-geo-top" class="text-lg font-bold text-sky-400">-</div>
+                <div class="text-xs text-[var(--bb-text-muted)]">Klik daftar provinsi di bawah untuk menyaring data.</div>
+            </div>
+            <div class="ddc-insight-card">
+                <div class="text-xs font-medium text-[var(--bb-text-muted)]">Tokoh / Sumber Paling Ramai</div>
+                <div id="ins-people-top" class="text-lg font-bold text-amber-400">-</div>
+                <div class="text-xs text-[var(--bb-text-muted)]">Entitas dengan kemunculan tertinggi pada sampel aktif.</div>
+            </div>
+            <div class="ddc-insight-card">
+                <div class="text-xs font-medium text-[var(--bb-text-muted)]">Topik / Tagar Utama</div>
+                <div id="ins-tag-top" class="text-lg font-bold text-emerald-400">-</div>
+                <div class="text-xs text-[var(--bb-text-muted)]">Kata kunci atau tagar yang mendominasi percakapan.</div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bb-panel">
+                <div class="bb-panel-header">
+                    <span>Polarisasi Wilayah &amp; Provinsi</span>
+                    <button type="button" onclick="bbToggleMaximize(this)" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+                <div class="bb-panel-body">
+                    <div class="bb-chart-wrap h-60"><canvas id="chartLocations"></canvas></div>
+                </div>
+            </div>
+
+            <div class="bb-panel">
+                <div class="bb-panel-header">
+                    <span>Distribusi Sentimen Publik</span>
+                    <button type="button" onclick="bbToggleMaximize(this)" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+                <div class="bb-panel-body">
+                    <div class="bb-chart-wrap h-60"><canvas id="chartSentiment"></canvas></div>
+                </div>
+            </div>
+
+            <div class="bb-panel">
+                <div class="bb-panel-header">
+                    <span>Tokoh &amp; Media Paling Sering Disebut</span>
+                    <button type="button" onclick="bbToggleMaximize(this)" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+                <div class="bb-panel-body">
+                    <div class="bb-chart-wrap h-60"><canvas id="chartPeople"></canvas></div>
+                </div>
+            </div>
+
+            <div class="bb-panel">
+                <div class="bb-panel-header">
+                    <span>Tagar &amp; Kategori Dominan</span>
+                    <button type="button" onclick="bbToggleMaximize(this)" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+                <div class="bb-panel-body">
+                    <div class="bb-chart-wrap h-60"><canvas id="chartHashtags"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bb-panel">
+            <div class="bb-panel-header">
+                <span>Peringkat Sebaran Wilayah</span>
+                <span class="bb-panel-sub">Klik wilayah untuk menyaring seluruh data terkait</span>
+            </div>
+            <div class="bb-panel-body">
+                <div id="loc-badges" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-xs"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 4: PORTAL BERITA (FULL FILTER & SCRAPER CONTROLS)
+         ===================================================================== -->
+    <section id="view-berita" class="hidden space-y-4">
+        <div class="bb-panel">
+            <div class="bb-panel-body space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-3">
+                        <label for="br-filter-source" class="bb-label">Sumber Data</label>
+                        <select id="br-filter-source" onchange="applyBeritaTabFilters(false)" class="ddc-field">
+                            <option value="db" selected>Database Tersimpan</option>
+                            <option value="scrape">Live Scrape Baru</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label for="br-engine" class="bb-label">Engine Berita</label>
+                        <select id="br-engine" class="ddc-field">
+                            <option value="/api/v1/berita/kombine">Kombine (Newsdata + Diffbot AI)</option>
+                            <option value="/api/v1/berita/newsdata">Newsdata.io (Cepat)</option>
+                            <option value="/api/v1/berita/diffbot">Diffbot Article AI (Sentimen)</option>
+                            <option value="/api/v1/berita/brightdata">Bright Data Berita</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label for="br-input" class="bb-label">Filter / Topik / Tokoh</label>
+                        <input id="br-input" type="text" value="" placeholder="Cari atau scrape topik..."
+                               oninput="if(document.getElementById('br-filter-source').value==='db') applyBeritaTabFilters(false)"
+                               onkeydown="if(event.key==='Enter') executeAction(true)" class="ddc-field">
+                    </div>
+                    <div class="sm:col-span-1">
+                        <label for="br-limit" class="bb-label">Jumlah</label>
+                        <input id="br-limit" type="number" value="30" min="1" class="ddc-field">
+                    </div>
+                    <div class="sm:col-span-2 flex gap-2">
+                        <button type="button" onclick="executeAction(true)" class="bb-btn-amber flex-1">Scrape</button>
+                        <button type="button" onclick="document.getElementById('br-input').value=''; applyBeritaTabFilters(false)" class="bb-btn">Reset</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="ddc-insight-banner">
+            <span id="ins-berita-text">Menampilkan artikel berita terbaru dari database warehouse.</span>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 5: SOCIAL MEDIA (FULL SOURCE, ENGINE, MODE & KEYWORD FILTERS)
+         ===================================================================== -->
+    <section id="view-sosmed" class="hidden space-y-4">
+        <div class="bb-panel">
+            <div class="bb-panel-body space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-2">
+                        <label for="sm-platform" class="bb-label">Platform</label>
+                        <select id="sm-platform" onchange="toggleSosmedOptions(); applySosmedTabFilters(false);" class="ddc-field">
+                            <option value="instagram">Instagram</option>
+                            <option value="tiktok">TikTok</option>
+                            <option value="facebook">Facebook</option>
+                            <option value="twitter">Twitter / X</option>
+                            <option value="threads">Threads</option>
+                            <option value="linkedin">LinkedIn</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label for="sm-filter-source" class="bb-label">Sumber Data</label>
+                        <select id="sm-filter-source" onchange="applySosmedTabFilters(false)" class="ddc-field">
+                            <option value="auto" selected>Database Platform Ini</option>
+                            <option value="db_all_sosmed">Semua Sosmed (Database)</option>
+                            <option value="scrape">Live Scrape Baru</option>
+                        </select>
+                    </div>
+                    <div id="sm-engine-box" class="sm:col-span-2">
+                        <label for="sm-engine" class="bb-label">Engine</label>
+                        <select id="sm-engine" class="ddc-field">
+                            <option value="apify">Apify Actor</option>
+                            <option value="diffbot">Diffbot AI</option>
+                        </select>
+                    </div>
+                    <div id="sm-mode-box" class="sm:col-span-2">
+                        <label for="sm-mode" class="bb-label">Mode Data</label>
+                        <select id="sm-mode" class="ddc-field">
+                            <option value="bersih" selected>Bersih (Terstruktur)</option>
+                            <option value="lengkap">Lengkap (Raw)</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label for="sm-input" class="bb-label">Filter / Keyword / Hashtag</label>
+                        <input id="sm-input" type="text" value="" placeholder="Cari atau scrape hashtag..."
+                               oninput="if(document.getElementById('sm-filter-source').value!=='scrape') applySosmedTabFilters(false)"
+                               onkeydown="if(event.key==='Enter') applySosmedTabFilters(true)" class="ddc-field">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <div class="flex items-center gap-2">
+                        <label for="sm-limit" class="text-xs text-[var(--bb-text-muted)]">Batas Hasil:</label>
+                        <input id="sm-limit" type="number" value="30" min="1" class="ddc-field !w-24 !py-1">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="resetSosmedTabFilters()" class="bb-btn !py-1.5">Reset Filter</button>
+                        <button type="button" onclick="applySosmedTabFilters(true)" class="bb-btn-amber !py-1.5">Scrape Sosmed</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="ddc-insight-banner">
+            <span id="ins-sosmed-text">Pilih platform atau sumber data untuk menyaring percakapan sosial.</span>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 6: KEYWORD & TREND (FULL SOURCE & MODE FILTERS)
+         ===================================================================== -->
+    <section id="view-keyword" class="hidden space-y-4">
+        <div class="bb-panel">
+            <div class="bb-panel-body space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-3">
+                        <label for="kw-filter-source" class="bb-label">Sumber Data</label>
+                        <select id="kw-filter-source" onchange="applyKeywordTabFilters(false)" class="ddc-field">
+                            <option value="auto" selected>Database Tersimpan</option>
+                            <option value="scrape">Live Riset Baru</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label for="kw-mode" class="bb-label">Mode Analisis</label>
+                        <select id="kw-mode" class="ddc-field">
+                            <option value="/api/v1/keyword/search">Keyword Search (Related)</option>
+                            <option value="/api/v1/keyword/trending">Trending Topic (Rising)</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label for="kw-input" class="bb-label">Filter / Kata Kunci</label>
+                        <input id="kw-input" type="text" value="" placeholder="Cari atau riset keyword..."
+                               oninput="if(document.getElementById('kw-filter-source').value!=='scrape') applyKeywordTabFilters(false)"
+                               onkeydown="if(event.key==='Enter') applyKeywordTabFilters(true)" class="ddc-field">
+                    </div>
+                    <div class="sm:col-span-1">
+                        <label for="kw-limit" class="bb-label">Jumlah</label>
+                        <input id="kw-limit" type="number" value="30" min="1" class="ddc-field">
+                    </div>
+                    <div class="sm:col-span-2 flex gap-2">
+                        <button type="button" onclick="applyKeywordTabFilters(true)" class="bb-btn-amber flex-1">Riset</button>
+                        <button type="button" onclick="resetKeywordTabFilters()" class="bb-btn">Reset</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bb-panel">
+            <div class="bb-panel-header">
+                <span>Grafik Kekuatan Kata Kunci &amp; Pencarian Naik</span>
+            </div>
+            <div class="bb-panel-body">
+                <div class="h-52"><canvas id="chartKeywords"></canvas></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 7: BANK DATA CSV (FULL ARCHIVE FILTERS)
+         ===================================================================== -->
+    <section id="view-bank" class="hidden space-y-4">
+        <div class="bb-panel">
+            <div class="bb-panel-body">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-3">
+                        <label for="bd-cat" class="bb-label">Kategori</label>
+                        <select id="bd-cat" onchange="onBankFilterChange()" class="ddc-field">
+                            <option value="semua" selected>Semua Kategori</option>
+                            <option value="berita">Berita</option>
+                            <option value="keyword_trending">Keyword &amp; Trend</option>
+                            <option value="instagram">Instagram</option>
+                            <option value="tiktok">TikTok</option>
+                            <option value="facebook">Facebook</option>
+                            <option value="twitter">Twitter / X</option>
+                            <option value="threads">Threads</option>
+                            <option value="linkedin">LinkedIn</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="bd-tool" class="bb-label">Engine</label>
+                        <select id="bd-tool" onchange="onBankFilterChange()" class="ddc-field">
+                            <option value="semua">Semua Tool</option>
+                            <option value="apify">Apify</option>
+                            <option value="diffbot">Diffbot</option>
+                            <option value="newsdata">Newsdata</option>
+                            <option value="brightdata">Bright Data</option>
+                            <option value="kombine">Kombine</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label for="bd-file" class="bb-label">File CSV</label>
+                        <select id="bd-file" onchange="executeAction(false)" class="ddc-field">
+                            <option value="semua">Semua File</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3 flex gap-2">
+                        <input id="bd-search" type="text" oninput="executeAction(false)" placeholder="Filter isi CSV..." class="ddc-field">
+                        <a id="btn-download" href="#" class="hidden bb-btn bb-btn-green shrink-0">CSV ↓</a>
+                    </div>
+                </div>
+                <input id="bd-limit" type="hidden" value="200">
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         VIEW 8: SISTEM & CRON
+         ===================================================================== -->
+    <section id="view-system" class="hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bb-panel">
+                <div class="bb-panel-header">
+                    <span>Otomasi Cron Job (Setiap 8 Jam)</span>
+                    <span id="cron-badge" class="bb-badge bb-badge-green">Active</span>
+                </div>
+                <div class="bb-panel-body space-y-4 text-xs">
+                    <div class="grid grid-cols-2 gap-3 p-3 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                        <div>
+                            <div class="text-[var(--bb-text-muted)]">Jadwal Rutin WIB</div>
+                            <div class="font-semibold text-[var(--bb-text)] mt-0.5">08:00 · 16:00 · 00:00</div>
+                        </div>
+                        <div>
+                            <div class="text-[var(--bb-text-muted)]">Status Mesin</div>
+                            <div id="cron-status" class="font-semibold text-indigo-400 mt-0.5">idle</div>
+                        </div>
+                        <div>
+                            <div class="text-[var(--bb-text-muted)]">Eksekusi Berikutnya</div>
+                            <div id="cron-next" class="font-mono text-[var(--bb-text)] mt-0.5 truncate">-</div>
+                        </div>
+                        <div>
+                            <div class="text-[var(--bb-text-muted)]">Eksekusi Terakhir</div>
+                            <div id="cron-last" class="font-mono text-[var(--bb-text)] mt-0.5 truncate">-</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <div>
+                            <div class="flex justify-between text-[var(--bb-text-muted)] mb-1">
+                                <span>Progres Batch</span>
+                                <span id="cron-prog-pct" class="font-mono">0 / 1.000 (0%)</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-[var(--bb-bg-elev)] overflow-hidden">
+                                <div id="cron-prog-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[var(--bb-text-muted)] mb-1">
+                                <span>Siklus 8 Jam</span>
+                                <span id="cron-cycle-pct" class="font-mono">0%</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-[var(--bb-bg-elev)] overflow-hidden">
+                                <div id="cron-cycle-bar" class="h-full bg-indigo-500 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2.5 pt-1">
+                        <button type="button" onclick="triggerCronNow()" id="btn-cron" class="bb-btn-amber flex-1">
+                            Trigger Batch 1.000 Baris
+                        </button>
+                        <button type="button" onclick="syncCsvToSupabase()" id="btn-sync" class="bb-btn flex-1">
+                            Sinkronkan CSV ke Database
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bb-panel">
+                <div class="bb-panel-header">
+                    <span>Inventaris 9 Skema PostgreSQL</span>
+                    <span class="bb-panel-sub">Warehouse ELT</span>
+                </div>
+                <div class="bb-panel-body">
+                    <div class="grid grid-cols-3 gap-2.5 font-mono text-xs">
+                        <div class="p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                            <div class="text-[11px] text-[var(--bb-text-muted)]">core.sources</div>
+                            <div id="st-sources" class="text-base font-bold text-[var(--bb-text)] mt-1">0</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                            <div class="text-[11px] text-[var(--bb-text-muted)]">scraper.jobs</div>
+                            <div id="st-jobs" class="text-base font-bold text-[var(--bb-text)] mt-1">0</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                            <div class="text-[11px] text-[var(--bb-text-muted)]">domain.clean</div>
+                            <div id="st-raw" class="text-base font-bold text-indigo-400 mt-1">0</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                            <div class="text-[11px] text-[var(--bb-text-muted)]">news.articles</div>
+                            <div id="st-news" class="text-base font-bold text-[var(--bb-text)] mt-1">0</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                            <div class="text-[11px] text-[var(--bb-text-muted)]">keyword.keywords</div>
+                            <div id="st-keywords" class="text-base font-bold text-[var(--bb-text)] mt-1">0</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                            <div class="text-[11px] text-[var(--bb-text-muted)]">trend.snapshots</div>
+                            <div id="st-trends" class="text-base font-bold text-[var(--bb-text)] mt-1">0</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                            <div class="text-[11px] text-[var(--bb-text-muted)]">social.accounts</div>
+                            <div id="st-accounts" class="text-base font-bold text-[var(--bb-text)] mt-1">0</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                            <div class="text-[11px] text-[var(--bb-text-muted)]">social.posts</div>
+                            <div id="st-posts" class="text-base font-bold text-[var(--bb-text)] mt-1">0</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+                            <div class="text-[11px] text-[var(--bb-text-muted)]">analytics.sentiment</div>
+                            <div id="st-sentiment" class="text-base font-bold text-[var(--bb-text)] mt-1">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bb-panel">
+                <div class="bb-panel-header"><span>Kesiapan Engine API</span></div>
+                <div class="bb-panel-body">
+                    <div class="h-48"><canvas id="chartSystem"></canvas></div>
+                </div>
+            </div>
+            <div class="bb-panel">
+                <div class="bb-panel-header">
+                    <span>Log Aktivitas Sistem</span>
+                    <button type="button" onclick="bbClearTerminalLog()" class="text-xs text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">Bersihkan</button>
+                </div>
+                <div class="bb-panel-body">
+                    <div id="bb-terminal-log"><div class="text-[var(--bb-text-muted)]">Sistem siap.</div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         SHARED CLEAN DATA TABLE
+         ===================================================================== -->
+    <section id="shared-table-section" class="hidden bb-panel">
+        <div class="bb-panel-header flex-wrap gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span>Hasil Data</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--bb-amber-soft)] text-[var(--bb-amber-bright)] tabular-nums">
+                    <span id="row-count">0</span> baris
+                </span>
+                <span id="status-text" class="bb-panel-sub truncate max-w-[340px] sm:max-w-[520px]">Siap memuat data.</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <input id="bb-table-quickfilter" type="text" oninput="bbQuickFilterTable(this.value)"
+                       placeholder="Saring cepat di tabel..."
+                       class="bb-input !w-48 !py-1.5 !px-3 !text-xs">
+                <button type="button" onclick="bbToggleMaximize(this)" title="Perbesar Tabel" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                    <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="bb-panel-body !p-0">
+            <div class="bb-table-scroll overflow-x-auto max-h-[540px]">
+                <table class="w-full text-left tabular-nums border-collapse">
+                    <thead id="table-head" class="sticky top-0 z-10"></thead>
+                    <tbody id="table-body">
+                        <tr><td class="p-8 text-center text-[var(--bb-text-muted)] text-xs">Memuat data...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</main>
+
+<!-- ROW DETAIL INSPECTOR DRAWER -->
+<aside id="bb-inspector-drawer" class="hidden fixed inset-y-0 right-0 z-50 w-full sm:w-[460px] flex flex-col">
+    <div class="bb-panel-header">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-[var(--bb-amber-soft)] text-[var(--bb-amber-bright)] text-[11px] font-semibold">Detail</span>
+            <span id="bb-inspector-title" class="truncate text-sm font-semibold text-[var(--bb-text)]">Detail Rekaman</span>
+        </div>
+        <button type="button" onclick="bbCloseInspector()" class="bb-btn !py-1 !px-2.5 !text-xs">Tutup</button>
+    </div>
+
+    <div class="px-4 py-2 border-b border-[var(--bb-border)] bg-[var(--bb-bg-elev)] flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-1">
+            <button type="button" id="bb-insp-tab-read" onclick="bbSetInspectorTab('read')" class="bb-scr-btn bb-scr-active">Ringkasan</button>
+            <button type="button" id="bb-insp-tab-json" onclick="bbSetInspectorTab('json')" class="bb-scr-btn">JSON</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <button type="button" onclick="bbCopyInspectorJson()" class="bb-btn !py-1 !px-2.5 !text-xs">Salin JSON</button>
+            <a id="bb-inspector-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden bb-btn-amber !py-1 !px-2.5 !text-xs">Buka Sumber ↗</a>
+        </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 space-y-3.5">
+        <div id="bb-inspector-meta" class="grid grid-cols-2 gap-2 text-xs"></div>
+        <div id="bb-inspector-readable" class="space-y-2.5 text-xs leading-relaxed"></div>
+        <pre id="bb-inspector-json" class="hidden font-mono text-[11px] leading-relaxed p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] text-[var(--bb-text)] overflow-x-auto whitespace-pre-wrap break-all"></pre>
+    </div>
+</aside>
+
+<script src="/dummy_data.js" onerror="window.DDC_DUMMY_DATA=null"></script>
+<script src="/app.js?v=20261216_v5"></script>
+<script>if (window.lucide) lucide.createIcons();</script>
+</body>
+</html>

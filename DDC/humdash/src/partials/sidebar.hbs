@@ -1,0 +1,74 @@
+<aside
+  class="offcanvas-lg offcanvas-start w-64 border-subtle bg-subtle lg:sticky lg:top-0 lg:h-dvh lg:border-e"
+  tabindex="-1"
+  id="sidebar"
+  aria-label="Main navigation"
+>
+  <div class="flex h-full flex-col">
+    <div class="flex h-(--topbar-height) shrink-0 items-center justify-between px-6">
+      {{> logo}}
+      <button
+        type="button"
+        class="btn btn-icon lg:hidden -me-3"
+        data-bs-dismiss="offcanvas"
+        data-bs-target="#sidebar"
+        aria-label="Close navigation"
+      >
+        {{> icons/x}}
+      </button>
+    </div>
+
+    <nav class="grow overflow-y-auto px-4 pb-6">
+      {{#each @root.site.nav}}
+        {{#unless @first}}<hr class="my-4 border-subtle" />{{/unless}}
+        {{#if label}}<p class="mb-2 px-3 text-xs font-medium text-subtle uppercase">{{label}}</p>{{/if}}
+        <div class="list-group gap-1 bg-transparent">
+          {{#each items}}
+            {{#if children}}
+              {{! collapsible group, e.g. Authentication }}
+              <button
+                type="button"
+                class="list-group-item list-group-item-action flex items-center gap-3 rounded-lg border-0 py-2.5 text-sm text-muted [&[aria-expanded=true]>svg:last-child]:rotate-180"
+                data-bs-toggle="collapse"
+                data-bs-target="#nav-{{@../index}}-{{@index}}"
+                aria-expanded="true"
+                aria-controls="nav-{{@../index}}-{{@index}}"
+              >
+                {{> (concat 'icons/' icon) size=18}}
+                {{name}}
+                {{> icons/chevron-down size=16 class="ms-auto transition-transform"}}
+              </button>
+              <div class="collapse show" id="nav-{{@../index}}-{{@index}}">
+                <div class="flex flex-col gap-1 pt-1">
+                  {{#each children}}
+                    <a
+                      href="{{@root.root}}{{href}}"
+                      class="list-group-item list-group-item-action rounded-lg border-0 py-2 ps-11.5 text-sm text-muted"
+                    >
+                      {{name}}
+                    </a>
+                  {{/each}}
+                </div>
+              </div>
+            {{else if href}}
+            <a
+              href="{{@root.root}}{{href}}"
+              class="list-group-item list-group-item-action flex items-center gap-3 rounded-lg border-0 py-2.5 text-sm {{#if (eq page ../../page)}}active font-medium hover:bg-primary-lighter{{else}}text-muted{{/if}}"
+              {{#if (eq page ../../page)}}aria-current="page"{{/if}}
+            >
+              {{> (concat 'icons/' icon) size=18}}
+              {{name}}
+            </a>
+            {{else}}
+            {{! no page yet: Hummingbird's disabled list item (not clickable or focusable) }}
+            <span class="list-group-item disabled flex items-center gap-3 rounded-lg border-0 py-2.5 text-sm" aria-disabled="true">
+              {{> (concat 'icons/' icon) size=18}}
+              {{name}}
+            </span>
+            {{/if}}
+          {{/each}}
+        </div>
+      {{/each}}
+    </nav>
+  </div>
+</aside>

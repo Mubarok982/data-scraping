@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Hunter — DDC Portal</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem('ddc_theme');
+                if (saved === 'light') {
+                    document.documentElement.classList.remove('dark');
+                } else {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link rel="stylesheet" href="/styles.css?v=20261216_v5">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%234f46e5%22/><text y=%22.68em%22 x=%2228%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2256%22 fill=%22%23ffffff%22>D</text></svg>">
+</head>
+
+<body data-page="project" class="min-h-screen antialiased selection:bg-indigo-500/20">
+
+<!-- Mobile Sidebar Overlay -->
+<div id="ddc-sidebar-overlay" onclick="ddcToggleMobileSidebar(false)"
+     class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"></div>
+
+<!-- =========================================================================
+     10-MENU STRUCTURED SIDEBAR (SYNCHRONIZED WITH INDEX.HTML)
+     ========================================================================= -->
+<aside id="ddc-sidebar"
+       class="fixed inset-y-0 left-0 z-50 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <div class="p-4 overflow-y-auto space-y-5">
+        <div class="flex items-center justify-between gap-2">
+            <a href="/dashboard/supabase" class="flex items-center gap-2.5 no-underline">
+                <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+                    D
+                </div>
+                <div>
+                    <div class="text-sm font-bold tracking-tight text-[var(--bb-text)] leading-none">DDC Portal</div>
+                    <div class="text-[11px] text-[var(--bb-text-muted)] mt-0.5">Data Intelligence</div>
+                </div>
+            </a>
+            <button type="button"
+                    onclick="window.innerWidth < 1024 ? ddcToggleMobileSidebar(false) : ddcToggleDesktopSidebar()"
+                    title="Sembunyikan Sidebar"
+                    class="p-1.5 rounded-lg text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] hover:bg-[var(--bb-bg-elev)] transition">
+                <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Group 1: Ringkasan & Analitik -->
+        <div class="space-y-1">
+            <div class="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--bb-text-dim)]">Ringkasan &amp; Insight</div>
+            <a href="/dashboard/supabase" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Overview</span>
+                </span>
+            </a>
+            <a href="/dashboard/supabase?tab=explorer" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="table-2" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Data Explorer</span>
+                </span>
+            </a>
+            <a href="/dashboard/supabase?tab=insights" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="map-pinned" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Sentimen &amp; Wilayah</span>
+                </span>
+            </a>
+            <a href="/analytics" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="pie-chart" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Global Analytics</span>
+                </span>
+            </a>
+        </div>
+
+        <!-- Group 2: Sumber Data & Scraper -->
+        <div class="space-y-1">
+            <div class="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--bb-text-dim)]">Sumber &amp; Scraper</div>
+            <a href="/dashboard/berita" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="newspaper" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Portal Berita</span>
+                </span>
+            </a>
+            <a href="/dashboard/sosmed" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="share-2" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Social Media</span>
+                </span>
+            </a>
+            <a href="/dashboard/keyword" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="trending-up" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Keyword &amp; Trend</span>
+                </span>
+            </a>
+            <a href="/dashboard/bank" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="folder-archive" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Bank Data (CSV)</span>
+                </span>
+            </a>
+        </div>
+
+        <!-- Group 3: Peluang & Operasional -->
+        <div class="space-y-1">
+            <div class="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--bb-text-dim)]">Peluang &amp; Sistem</div>
+            <a href="/dashboard/project" class="ddc-sb-item bb-fkey-active">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="briefcase" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Job Hunter</span>
+                </span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">≥80%</span>
+            </a>
+            <a href="/dashboard/supabase?tab=system" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="server-cog" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Sistem &amp; Cron</span>
+                </span>
+            </a>
+        </div>
+    </div>
+
+    <div class="p-4 border-t border-[var(--bb-border)]">
+        <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] text-xs">
+            <span class="flex items-center gap-2 font-medium text-[var(--bb-text)]">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                Geekgarden Fit
+            </span>
+            <span id="bb-cron-countdown" class="font-mono text-[11px] text-[var(--bb-text-muted)] tabular-nums">Active</span>
+        </div>
+    </div>
+</aside>
+
+<!-- =========================================================================
+     CLEAN TOP HEADER BAR
+     ========================================================================= -->
+<header class="sticky top-0 z-40 border-b border-[var(--bb-border)] bg-[var(--bb-bg)]/90 backdrop-blur-md">
+    <div class="px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <button type="button" onclick="ddcToggleMobileSidebar(true)" aria-label="Buka Sidebar"
+                    class="lg:hidden p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] text-[var(--bb-text)]">
+                <i data-lucide="menu" class="w-4 h-4"></i>
+            </button>
+            <button type="button" id="ddc-sidebar-reopen" onclick="ddcToggleDesktopSidebar()" title="Tampilkan Sidebar"
+                    class="hidden p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] text-[var(--bb-text)]">
+                <i data-lucide="panel-left-open" class="w-4 h-4"></i>
+            </button>
+
+            <div class="min-w-0">
+                <h1 class="text-sm sm:text-base font-bold text-[var(--bb-text)] tracking-tight truncate">
+                    Job Hunter &amp; Project Matching
+                </h1>
+                <p class="hidden md:block text-xs text-[var(--bb-text-muted)] truncate">
+                    Seleksi otomatis peluang project &amp; tender dengan kecocokan tinggi untuk profil layanan Geekgarden.
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <div class="relative hidden sm:block w-56 md:w-72">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-[var(--bb-text-dim)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="bb-cmd-input" type="text" autocomplete="off" spellcheck="false"
+                       placeholder="Cari stack atau perintah (/)..."
+                       class="bb-input !pl-8 !pr-10 !py-1.5 !text-xs">
+                <button type="button" id="bb-cmd-go" onclick="bbRunCommandFromInput()"
+                        class="absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded text-[10px] font-mono text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] bg-[var(--bb-panel)] border border-[var(--bb-border)]">
+                    ↵
+                </button>
+                <div id="bb-cmd-ac" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 max-h-64 overflow-y-auto"></div>
+            </div>
+
+            <button type="button" onclick="document.getElementById('project-guide-modal')?.classList.remove('hidden')"
+                    class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] text-xs font-medium text-[var(--bb-text)] transition">
+                <i data-lucide="book-open" class="w-3.5 h-3.5 text-sky-400"></i>
+                <span>SOP Eksekusi</span>
+            </button>
+
+            <button type="button" id="ddc-theme-toggle" onclick="ddcToggleTheme()" title="Ganti Tema"
+                    class="p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] transition">
+                <i data-lucide="sun" class="w-4 h-4 hidden dark:inline text-amber-400"></i>
+                <i data-lucide="moon" class="w-4 h-4 inline dark:hidden"></i>
+            </button>
+
+            <button type="button" onclick="ddcReloadProjectPage()" title="Muat Ulang Project"
+                    class="p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] transition">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </div>
+    <span id="bb-api-latency" class="hidden" aria-hidden="true">--ms</span>
+    <span id="bb-wib-clock" class="hidden" aria-hidden="true">--:--:-- WIB</span>
+</header>
+
+<!-- =========================================================================
+     MAIN FULL-WIDTH JOB HUNTER WORKSPACE
+     ========================================================================= -->
+<main class="px-4 sm:px-6 py-6 space-y-5 max-w-[1480px] mx-auto">
+
+    <!-- Progress Indicator -->
+    <div id="scraper-progress-box" class="hidden p-3.5 rounded-xl bg-[var(--bb-panel)] border border-indigo-500/40 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+            <span id="scraper-progress-label" class="text-indigo-400 font-semibold">Mencari peluang project...</span>
+            <span id="scraper-elapsed-timer" class="font-mono text-[11px] text-[var(--bb-text-muted)]">00:00</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-[var(--bb-bg-elev)] overflow-hidden">
+            <div id="scraper-progress-bar" class="h-full w-0 bg-indigo-500 transition-all duration-300"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-[var(--bb-text-muted)]">
+            <span id="scraper-progress-sub">Menghubungkan ke portal...</span>
+            <span id="scraper-progress-pct" class="font-mono">0%</span>
+        </div>
+    </div>
+
+    <!-- 1. 4 CONFIDENCE KPI CARDS -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div onclick="ddcQuickProjectConf('fix bisa masuk')" class="bb-kpi-cell cursor-pointer hover:border-emerald-500/60">
+            <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                <span class="font-medium">Fix Bisa Masuk</span>
+                <span class="text-[11px] font-semibold text-emerald-500">≥ 80%</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-2.5">
+                <span id="pkpi-fix" class="text-2xl sm:text-3xl font-bold text-emerald-500 tabular-nums">0</span>
+                <span class="text-xs text-[var(--bb-text-dim)]">Prioritas BD</span>
+            </div>
+        </div>
+
+        <div onclick="ddcQuickProjectConf('fifty-fifty')" class="bb-kpi-cell cursor-pointer hover:border-amber-500/60">
+            <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                <span class="font-medium">Fifty-Fifty</span>
+                <span class="text-[11px] font-semibold text-amber-500">40% – 79%</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-2.5">
+                <span id="pkpi-fifty" class="text-2xl sm:text-3xl font-bold text-amber-500 tabular-nums">0</span>
+                <span class="text-xs text-[var(--bb-text-dim)]">Perlu review</span>
+            </div>
+        </div>
+
+        <div onclick="ddcQuickProjectConf('tidak bisa')" class="bb-kpi-cell cursor-pointer hover:border-rose-500/60">
+            <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                <span class="font-medium">Tidak Bisa</span>
+                <span class="text-[11px] font-semibold text-rose-500">&lt; 40%</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-2.5">
+                <span id="pkpi-no" class="text-2xl sm:text-3xl font-bold text-rose-500 tabular-nums">0</span>
+                <span class="text-xs text-[var(--bb-text-dim)]">Di luar fokus</span>
+            </div>
+        </div>
+
+        <div onclick="ddcQuickProjectConf('')" class="bb-kpi-cell cursor-pointer hover:border-indigo-500/60">
+            <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                <span class="font-medium">Rata-rata Fit Score</span>
+                <span id="pkpi-total" class="text-[11px] text-[var(--bb-text-dim)]">0 total</span>
+            </div>
+            <div class="flex items-baseline justify-between mt-2.5">
+                <span id="pkpi-avg" class="text-2xl sm:text-3xl font-bold text-[var(--bb-text)] tabular-nums">0%</span>
+                <span class="text-xs text-indigo-400 font-medium">Reset filter</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. 3 AUTOMATED PROJECT INSIGHT CARDS -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="ddc-insight-card">
+            <div class="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+                <i data-lucide="award" class="w-4 h-4"></i>
+                <span>Peluang Paling Potensial</span>
+            </div>
+            <div id="ins-proj-best" class="text-sm font-bold text-[var(--bb-text)] line-clamp-2">
+                Mengevaluasi skor peluang tertinggi...
+            </div>
+            <div id="ins-proj-best-sub" class="text-xs text-[var(--bb-text-muted)]">
+                Menunggu data peluang project.
+            </div>
+        </div>
+
+        <div class="ddc-insight-card">
+            <div class="flex items-center gap-2 text-xs font-semibold text-indigo-400">
+                <i data-lucide="code-2" class="w-4 h-4"></i>
+                <span>Layanan &amp; Stack Paling Dicari</span>
+            </div>
+            <div id="ins-proj-stack" class="text-sm font-bold text-[var(--bb-text)]">
+                Menganalisis kebutuhan klien...
+            </div>
+            <div id="ins-proj-stack-sub" class="text-xs text-[var(--bb-text-muted)]">
+                Kategori layanan Geekgarden yang paling banyak muncul.
+            </div>
+        </div>
+
+        <div class="ddc-insight-card">
+            <div class="flex items-center gap-2 text-xs font-semibold text-sky-400">
+                <i data-lucide="radar" class="w-4 h-4"></i>
+                <span>Sumber Leads Teraktif</span>
+            </div>
+            <div id="ins-proj-source" class="text-sm font-bold text-[var(--bb-text)]">
+                Memetakan portal sumber...
+            </div>
+            <div id="ins-proj-source-sub" class="text-xs text-[var(--bb-text-muted)]">
+                Distribusi Priority Social vs Secondary Portals.
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. FULL SEARCH & ATTRIBUTE FILTER PANEL -->
+    <section class="bb-panel">
+        <div class="bb-panel-body space-y-3">
+            <!-- Row 1: Live Scrape / Hunt Trigger -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div class="sm:col-span-3">
+                    <label for="proj-sources" class="bb-label">Target Portal Scrape</label>
+                    <select id="proj-sources" class="ddc-field">
+                        <option value="all" selected>Semua Sumber (Social, LPSE, BUMN, Freelance)</option>
+                        <option value="linkedin">LinkedIn (Priority Social)</option>
+                        <option value="threads">Threads (Priority Social)</option>
+                        <option value="lpse">LPSE / SPSE INAPROC (61 Portal)</option>
+                        <option value="sirup">SIRUP INAPROC (RUP Nasional)</option>
+                        <option value="bumn">E-Proc BUMN (PLN, Pertamina, Pos, dll.)</option>
+                        <option value="projects_coid">Projects.co.id (Lokal Indonesia)</option>
+                        <option value="sribu">Sribu (Freelance &amp; Agency ID)</option>
+                        <option value="fastwork">Fastwork Indonesia</option>
+                        <option value="glints">Glints (Project / Contract)</option>
+                        <option value="upwork">Upwork (Global Remote)</option>
+                        <option value="freelancer">Freelancer.com</option>
+                        <option value="jobstreet">JobStreet / Kalibrr / Tech in Asia</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-4">
+                    <label for="proj-input" class="bb-label">Keyword / Tech Stack</label>
+                    <input id="proj-input" type="text" value="web developer aplikasi"
+                           onkeydown="if(event.key==='Enter') executeAction(true)"
+                           placeholder="Misal: flutter, erp, website, ai, laravel..." class="ddc-field">
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="proj-region" class="bb-label">Wilayah</label>
+                    <select id="proj-region" class="ddc-field">
+                        <option value="id" selected>Indonesia</option>
+                        <option value="sea">Asia Tenggara</option>
+                        <option value="global">Global</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-1">
+                    <label for="proj-limit" class="bb-label">Limit</label>
+                    <input id="proj-limit" type="number" value="20" min="1" max="50" class="ddc-field">
+                </div>
+                <div class="sm:col-span-2 flex gap-2">
+                    <button type="button" onclick="executeAction(true)" id="btn-run" class="bb-btn-amber flex-1">
+                        Hunt
+                    </button>
+                    <button type="button" onclick="executeAction(false)" title="Muat dari Database" class="bb-btn">
+                        DB
+                    </button>
+                </div>
+            </div>
+
+            <!-- Row 2: Complete Instant Attribute Filters -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2.5 border-t border-[var(--bb-border)]">
+                <div>
+                    <label for="proj-filter-conf" class="bb-label">Status Confidence</label>
+                    <select id="proj-filter-conf" onchange="ddcApplyProjectAll()" class="ddc-field !text-xs">
+                        <option value="">Semua Confidence</option>
+                        <option value="fix bisa masuk">Fix Bisa Masuk (≥ 80%)</option>
+                        <option value="fifty-fifty">Fifty-Fifty (40% – 79%)</option>
+                        <option value="tidak bisa">Tidak Bisa (&lt; 40%)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="proj-filter-signal" class="bb-label">Jenis Sinyal</label>
+                    <select id="proj-filter-signal" onchange="ddcApplyProjectAll()" class="ddc-field !text-xs">
+                        <option value="">Semua Sinyal</option>
+                        <option value="priority">Priority Leads (Social)</option>
+                        <option value="direct tender">Direct Tender Resmi</option>
+                        <option value="pre-sales / rup">Pre-Sales / RUP</option>
+                        <option value="marketplace">Marketplace Freelance</option>
+                        <option value="hiring signal">Hiring Signal</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="proj-filter-source" class="bb-label">Portal Sumber</label>
+                    <select id="proj-filter-source" onchange="ddcApplyProjectAll()" class="ddc-field !text-xs">
+                        <option value="">Semua Portal</option>
+                        <option value="linkedin">LinkedIn (Priority)</option>
+                        <option value="threads">Threads (Priority)</option>
+                        <option value="spse">SPSE / LPSE INAPROC</option>
+                        <option value="sirup">SiRUP INAPROC</option>
+                        <option value="pln">PLN e-Proc</option>
+                        <option value="pertamina">Pertamina e-Proc</option>
+                        <option value="bumn">BUMN Lainnya</option>
+                        <option value="projects.co.id">Projects.co.id</option>
+                        <option value="sribu">Sribu</option>
+                        <option value="fastwork">Fastwork</option>
+                        <option value="glints">Glints</option>
+                        <option value="upwork">Upwork</option>
+                        <option value="freelancer">Freelancer.com</option>
+                        <option value="jobstreet">JobStreet / Kalibrr</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="proj-filter-stage" class="bb-label">Tahap Paket</label>
+                    <select id="proj-filter-stage" onchange="ddcApplyProjectAll()" class="ddc-field !text-xs">
+                        <option value="">Semua Tahap</option>
+                        <option value="open">Buka / Aktif</option>
+                        <option value="planned">Rencana RUP</option>
+                        <option value="closed">Sudah Tutup</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="proj-filter-service" class="bb-label">Tipe Layanan</label>
+                    <select id="proj-filter-service" onchange="ddcApplyProjectAll()" class="ddc-field !text-xs">
+                        <option value="">Semua Layanan</option>
+                        <option value="web & mobile">Web &amp; Mobile</option>
+                        <option value="custom software">Custom Software / ERP</option>
+                        <option value="ui/ux">UI/UX Design</option>
+                        <option value="qa">QA &amp; Testing</option>
+                        <option value="staff augmentation">Staff Augmentation</option>
+                        <option value="data, ai">Data, AI &amp; DevOps</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="proj-filter-time" class="bb-label">Rentang Waktu</label>
+                    <select id="proj-filter-time" onchange="ddcApplyProjectAll()" class="ddc-field !text-xs">
+                        <option value="">Semua Waktu</option>
+                        <option value="1d">24 Jam Terakhir</option>
+                        <option value="3d">3 Hari Terakhir</option>
+                        <option value="7d">7 Hari Terakhir</option>
+                        <option value="30d">30 Hari Terakhir</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Row 3: Instant Keyword Search & Reset -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+                <input id="proj-filter-search" type="text" oninput="ddcApplyProjectAll()"
+                       placeholder="Filter instan berdasarkan judul project, instansi/satker, lokasi, atau tech stack..."
+                       class="ddc-field flex-1 !text-xs">
+                <button type="button" onclick="ddcResetProjectFilters()" class="bb-btn !py-1.5 !text-xs shrink-0">
+                    Reset Semua Filter
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. SUB-VIEW SWITCHER: DAFTAR PELUANG VS ANALITIK KECOCOKAN -->
+    <div class="flex items-center justify-between flex-wrap gap-3">
+        <div class="inline-flex p-1 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)]">
+            <button type="button" id="proj-subtab-table" onclick="ddcSetProjectSubtab('table')" class="bb-scr-btn bb-scr-active">
+                Daftar Peluang Project
+            </button>
+            <button type="button" id="proj-subtab-charts" onclick="ddcSetProjectSubtab('charts')" class="bb-scr-btn">
+                Analitik Kecocokan (7 Grafik)
+            </button>
+        </div>
+
+        <span id="status-text" class="text-xs text-[var(--bb-text-muted)] truncate">
+            Memuat data peluang project...
+        </span>
+    </div>
+
+    <!-- =====================================================================
+         SUB-VIEW A: FULL-WIDTH OPPORTUNITIES TABLE WITH 2-TIER SWITCHER
+         ===================================================================== -->
+    <section id="proj-panel-table" class="bb-panel">
+        <div class="bb-panel-header flex-wrap gap-3">
+            <div class="flex items-center gap-2.5 min-w-0 flex-wrap">
+                <span>Peluang Terkurasi</span>
+                <span id="proj-active-tier-badge" class="px-2.5 py-0.5 rounded-full bg-[var(--bb-amber-soft)] text-[var(--bb-amber-bright)] text-[11px] font-semibold">
+                    PRIORITY · LINKEDIN &amp; THREADS
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-xs font-semibold tabular-nums">
+                    <span id="row-count">0</span> leads
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <input id="bb-table-quickfilter" type="text" oninput="bbQuickFilterTable(this.value)"
+                       placeholder="Saring cepat di tabel..."
+                       class="bb-input !w-48 !py-1.5 !px-3 !text-xs">
+                <a id="btn-download" href="#" class="hidden bb-btn bb-btn-green !py-1.5 !px-3 !text-xs">CSV ↓</a>
+                <button type="button" onclick="bbToggleMaximize(this)" title="Perbesar" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                    <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="bb-panel-body !p-0">
+            <!-- Clean 2-Tier Switcher right above the table -->
+            <div id="proj-tier-switcher" class="p-3.5 border-b border-[var(--bb-border)] bg-[var(--bb-bg-elev)]/60 grid grid-cols-1 sm:grid-cols-2 gap-3" role="tablist">
+                <button type="button" id="proj-tier-tab-priority" role="tab" aria-selected="true"
+                        onclick="ddcSetProjectTier('priority')"
+                        class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-[var(--bb-amber)] bg-[var(--bb-amber)]/10 text-left transition-all cursor-pointer">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-[var(--bb-amber-bright)]">
+                            1. Priority Leads <span class="font-normal text-[var(--bb-text-muted)]">(LinkedIn &amp; Threads)</span>
+                        </div>
+                        <div class="text-[11px] text-[var(--bb-text-muted)] truncate mt-0.5">
+                            Direct social intent &amp; high-touch leads
+                        </div>
+                    </div>
+                    <span id="proj-tier-count-priority"
+                          class="shrink-0 px-2.5 py-1 rounded-lg font-mono text-xs font-bold bg-[var(--bb-panel)] border border-[var(--bb-border)] text-[var(--bb-amber-bright)] tabular-nums">
+                        0
+                    </span>
+                </button>
+
+                <button type="button" id="proj-tier-tab-secondary" role="tab" aria-selected="false"
+                        onclick="ddcSetProjectTier('secondary')"
+                        class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:border-[var(--bb-border-strong)] text-left transition-all cursor-pointer">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-[var(--bb-text-muted)]">
+                            2. Secondary Portals <span class="font-normal">(LPSE · SiRUP · BUMN · Marketplace)</span>
+                        </div>
+                        <div class="text-[11px] text-[var(--bb-text-dim)] truncate mt-0.5">
+                            Tender resmi pemerintah, BUMN &amp; portal freelance
+                        </div>
+                    </div>
+                    <span id="proj-tier-count-secondary"
+                          class="shrink-0 px-2.5 py-1 rounded-lg font-mono text-xs font-bold bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] text-[var(--bb-text-muted)] tabular-nums">
+                        0
+                    </span>
+                </button>
+            </div>
+
+            <div class="bb-table-scroll overflow-x-auto max-h-[540px]">
+                <table class="w-full text-left tabular-nums border-collapse">
+                    <thead id="table-head" class="sticky top-0 z-10"></thead>
+                    <tbody id="table-body">
+                        <tr><td class="p-8 text-center text-[var(--bb-text-muted)] text-xs">Memuat peluang project...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         SUB-VIEW B: 7 PROJECT ANALYTICS CHARTS (ISOLATED FROM TABLE)
+         ===================================================================== -->
+    <section id="proj-panel-charts" class="hidden space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bb-panel">
+                <div class="bb-panel-header"><span>Distribusi Confidence Score</span></div>
+                <div class="bb-panel-body"><div class="h-56"><canvas id="chartProjConfidence"></canvas></div></div>
+            </div>
+            <div class="bb-panel">
+                <div class="bb-panel-header"><span>Sebaran Platform Sumber</span></div>
+                <div class="bb-panel-body"><div class="h-56"><canvas id="chartProjSources"></canvas></div></div>
+            </div>
+            <div class="bb-panel">
+                <div class="bb-panel-header"><span>Kecocokan Layanan Geekgarden</span></div>
+                <div class="bb-panel-body"><div class="h-56"><canvas id="chartProjServices"></canvas></div></div>
+            </div>
+            <div class="bb-panel">
+                <div class="bb-panel-header"><span>Top Project Skor Tertinggi</span></div>
+                <div class="bb-panel-body"><div class="h-56"><canvas id="chartProjTopScores"></canvas></div></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bb-panel">
+                <div class="bb-panel-header"><span>Top Skill &amp; Tech Stack</span></div>
+                <div class="bb-panel-body"><div class="h-48"><canvas id="chartProjSkills"></canvas></div></div>
+            </div>
+            <div class="bb-panel">
+                <div class="bb-panel-header"><span>Distribusi Bucket Skor</span></div>
+                <div class="bb-panel-body"><div class="h-48"><canvas id="chartProjScoreDist"></canvas></div></div>
+            </div>
+            <div class="bb-panel">
+                <div class="bb-panel-header"><span>Tren Masuknya Peluang</span></div>
+                <div class="bb-panel-body"><div class="h-48"><canvas id="chartProjTimeline"></canvas></div></div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<!-- ROW DETAIL INSPECTOR DRAWER -->
+<aside id="bb-inspector-drawer" class="hidden fixed inset-y-0 right-0 z-50 w-full sm:w-[460px] flex flex-col">
+    <div class="bb-panel-header">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded bg-[var(--bb-amber-soft)] text-[var(--bb-amber-bright)] text-[11px] font-semibold">Detail</span>
+            <span id="bb-inspector-title" class="truncate text-sm font-semibold text-[var(--bb-text)]">Detail Project</span>
+        </div>
+        <button type="button" onclick="bbCloseInspector()" class="bb-btn !py-1 !px-2.5 !text-xs">Tutup</button>
+    </div>
+
+    <div class="px-4 py-2 border-b border-[var(--bb-border)] bg-[var(--bb-bg-elev)] flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-1">
+            <button type="button" id="bb-insp-tab-read" onclick="bbSetInspectorTab('read')" class="bb-scr-btn bb-scr-active">Ringkasan</button>
+            <button type="button" id="bb-insp-tab-json" onclick="bbSetInspectorTab('json')" class="bb-scr-btn">JSON</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <button type="button" onclick="bbCopyInspectorJson()" class="bb-btn !py-1 !px-2.5 !text-xs">Salin JSON</button>
+            <a id="bb-inspector-doc-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden bb-btn !py-1 !px-2 !text-xs">PDF ↗</a>
+            <a id="bb-inspector-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden bb-btn-amber !py-1 !px-2.5 !text-xs">Buka Portal ↗</a>
+        </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 space-y-3.5">
+        <div id="bb-inspector-meta" class="grid grid-cols-2 gap-2 text-xs"></div>
+        <div id="bb-inspector-readable" class="space-y-2.5 text-xs leading-relaxed"></div>
+        <pre id="bb-inspector-json" class="hidden font-mono text-[11px] leading-relaxed p-3 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] text-[var(--bb-text)] overflow-x-auto whitespace-pre-wrap break-all"></pre>
+    </div>
+</aside>
+
+<!-- SOP POPUP MODAL -->
+<div id="project-guide-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+     onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="bb-panel w-full max-w-3xl max-h-[88vh] overflow-y-auto">
+        <div class="bb-panel-header sticky top-0 z-10">
+            <span>Panduan Kontak &amp; Eksekusi INAPROC (SOP BD)</span>
+            <button type="button" onclick="document.getElementById('project-guide-modal').classList.add('hidden')" class="bb-btn !py-1 !px-2.5 !text-xs">Tutup</button>
+        </div>
+        <div class="bb-panel-body space-y-3 text-xs leading-relaxed text-[var(--bb-text)]">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="p-3.5 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-1.5">
+                    <div class="font-semibold text-[var(--bb-text)]">1. Kolom Kontak</div>
+                    <ul class="space-y-1 text-[var(--bb-text-muted)]">
+                        <li><strong class="text-emerald-400">Email / WA / Telp:</strong> Klik langsung untuk mengirim company profile Geekgarden.</li>
+                        <li><strong class="text-sky-400">Kontak LPSE / Portal:</strong> Membuka halaman Kontak Kami resmi instansi.</li>
+                        <li><strong class="text-[var(--bb-text)]">Klik Baris Tabel:</strong> Membuka panel detail HPS/Budget, Tahap Paket, &amp; dokumen KAK.</li>
+                    </ul>
+                </div>
+                <div class="p-3.5 rounded-lg bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-1.5">
+                    <div class="font-semibold text-[var(--bb-text)]">2. Badge Tahap Paket</div>
+                    <ul class="space-y-1 text-[var(--bb-text-muted)]">
+                        <li><strong class="text-emerald-400">BUKA:</strong> Paket masih aktif menerima penawaran — prioritas tindak lanjut.</li>
+                        <li><strong class="text-sky-400">RUP:</strong> Rencana anggaran SiRUP INAPROC — cocok untuk pre-sales ke Satker/PPK.</li>
+                        <li><strong class="text-rose-400">TUTUP:</strong> Sudah evaluasi atau kontrak — jadikan referensi HPS proyek berikutnya.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/dummy_data.js" onerror="window.DDC_DUMMY_DATA=null"></script>
+<script src="/app.js?v=20261216_v5"></script>
+<script>if (window.lucide) lucide.createIcons();</script>
+</body>
+</html>

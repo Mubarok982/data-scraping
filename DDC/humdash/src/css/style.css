@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+@import '@hummingbirdui/hummingbird';
+
+/* class-based dark mode, toggled from the topbar */
+@custom-variant dark (&:where(.dark, .dark *), .dark);
+
+/* scan handlebars partials and data for classes */
+@source '../partials/**/*.hbs';
+
+/* color classes built from site.json values (e.g. bg-{{color}}-lighter) */
+@source inline('{bg-,text-}{primary,secondary,info,success,warning,danger}{,-lighter}');
+@source inline('badge-{,subtle-}{primary,secondary,info,success,warning,danger}');
+
+@theme {
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif;
+  --topbar-height: --spacing(18);
+}
+
+/* the sidebar's offcanvas backdrop sits under the sticky topbar otherwise */
+.offcanvas-backdrop {
+  @apply z-40;
+}
+
+/* ---------- Borders: every border uses the subtle token ---------- */
+
+/* theme-level tokens (inputs, selects, <hr>) */
+:root {
+  --input-border-color: var(--border-color-subtle);
+  --input-disabled-border-color: var(--border-color-subtle);
+  --hr-border-color: var(--border-color-subtle);
+}
+
+/* components that set their own border color */
+.card {
+  --card-border-color: var(--border-color-subtle);
+}
+.dropdown-menu {
+  --dropdown-border-color: var(--border-color-subtle);
+  --dropdown-divider-bg: var(--border-color-subtle);
+}
+.list-group {
+  --list-group-border-color: var(--border-color-subtle);
+}
+.offcanvas,
+.offcanvas-lg {
+  --offcanvas-border-color: var(--border-color-subtle);
+}
+.accordion {
+  --accordion-border-color: var(--border-color-subtle);
+}
+.input-group {
+  --input-group-addon-border-color: var(--border-color-subtle);
+}
+.form-check-input {
+  --form-check-input-border-color: var(--border-color-subtle);
+}
+.toast {
+  --toast-header-border-color: var(--border-color-subtle);
+}
+
+/* Untitled blend
+ * ICE HANADA #C3F0FE
+ * DEEP HANADA #0380A8
+ * PERSIMMON RED #D66E96
+ * DEEP AUBERGINE #68279D
+ */
+.gradient-untitled {
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    #c3f0fe 12.5%,
+    #0380a8 37.5%,
+    #d66e96 62.5%,
+    #68279d 87.5%
+  ); /* fallback: engines without oklab interpolation */
+  background: linear-gradient(135deg in oklab, #c3f0fe 12.5%, #0380a8 37.5%, #d66e96 62.5%, #68279d 87.5%);
+  /* soft fallback: CSS cannot draw the mesh field. Export SVG or PNG for the real thing. */
+}
+
+.gradient-untitled::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(data:image/png;base64,…) /* full grain tile included on copy */ repeat;
+  background-size: 256px 256px;
+  image-rendering: pixelated;
+  mix-blend-mode: overlay;
+  opacity: 0.03;
+  pointer-events: none;
+}

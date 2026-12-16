@@ -1,0 +1,14 @@
+{{#> auth-layout title="Sign Out"}}
+  <div class="text-center">
+    <span class="mx-auto mb-5 flex size-16 items-center justify-center rounded-full bg-primary-lighter text-primary">
+      {{> icons/log-out size=28}}
+    </span>
+    <h1 class="mb-1 text-2xl font-bold">You've been signed out</h1>
+    <p class="mb-6 text-sm text-muted">Thanks for using {{site.name}}. See you again soon!</p>
+
+    <div class="flex flex-col gap-3">
+      <a href="{{root}}signin.html" class="btn btn-primary w-full">Sign in again</a>
+      <a href="{{root}}index.html" class="btn btn-subtle-neutral w-full">Back to dashboard</a>
+    </div>
+  </div>
+{{/auth-layout}}

@@ -1,0 +1,5 @@
+<select class="form-select form-select-sm w-36" id="{{id}}" aria-label="Month">
+  {{#each @root.site.months}}
+    <option {{#if (eq this @root.site.currentMonth)}}selected{{/if}}>{{this}}</option>
+  {{/each}}
+</select>

@@ -1,0 +1,97 @@
+<header class="sticky top-0 z-10 bg-muted dark:bg-default">
+  <div class="flex h-(--topbar-height) items-center gap-3 px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-1 items-center gap-3">
+      <button
+        type="button"
+        class="btn btn-icon lg:hidden"
+        data-bs-toggle="offcanvas"
+        data-bs-target="#sidebar"
+        aria-controls="sidebar"
+        aria-label="Open navigation"
+      >
+        {{> icons/menu}}
+      </button>
+
+      {{! page title stays in the document for screen readers and SEO, but isn't shown }}
+      <h1 class="sr-only">{{title}}</h1>
+
+      <form class="hidden w-full max-w-md md:block" role="search" action="#">
+        <div class="input-group-icon">
+          {{> icons/search size=18 class="form-control-icon-start"}}
+          <input type="search" class="form-control rounded-full" placeholder="Search" aria-label="Search" />
+        </div>
+      </form>
+    </div>
+
+    <div class="flex flex-1 items-center justify-end gap-1 sm:gap-3">
+      {{! notifications }}
+      <div class="dropdown">
+        <button
+          type="button"
+          class="btn btn-circle btn-text-neutral relative"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+          aria-label="Notifications"
+        >
+          {{> icons/bell}}
+          <span class="badge badge-danger absolute -top-0.5 -end-0.5 px-1.5">{{@root.site.notifications.length}}</span>
+        </button>
+        <div class="dropdown-menu dropdown-menu-end w-72 p-0">
+          <p class="border-b border-subtle px-4 py-3 text-sm font-semibold text-default">Notifications</p>
+          {{#each @root.site.notifications}}
+            <a href="#" class="dropdown-item flex items-center gap-3 px-4 py-3">
+              <span class="avatar avatar-sm">
+                <span class="avatar-name rounded-full bg-{{color}}-lighter text-{{color}}">
+                  {{> (concat 'icons/' icon) size=16}}
+                </span>
+              </span>
+              <span class="min-w-0">
+                <span class="block truncate text-sm text-default">{{title}}</span>
+                <span class="block text-xs text-muted">{{time}}</span>
+              </span>
+            </a>
+          {{/each}}
+          <a href="#" class="block border-t border-subtle py-2.5 text-center text-sm text-primary no-underline hover:bg-muted">See all</a>
+        </div>
+      </div>
+
+      {{! light / dark }}
+      <button
+        type="button"
+        class="btn btn-circle btn-text-neutral"
+        data-theme-toggle-btn
+        aria-label="Toggle light/dark mode"
+      >
+        {{> icons/moon class="dark:hidden"}}
+        {{> icons/sun class="hidden dark:block"}}
+      </button>
+
+      {{! user }}
+      <div class="dropdown">
+        <button
+          type="button"
+          class="flex items-center gap-3 rounded-full p-1 text-start sm:pe-2"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+          aria-label="Account menu"
+        >
+          <span class="avatar avatar-sm">
+            <img src="{{@root.root}}{{@root.site.user.avatar}}" alt="{{@root.site.user.name}}" class="rounded-full" />
+          </span>
+          <span class="hidden leading-tight whitespace-nowrap sm:block">
+            <span class="block text-sm font-semibold text-default leading-tight">{{@root.site.user.name}}</span>
+            <span class="block text-xs text-muted leading-tight">{{@root.site.user.role}}</span>
+          </span>
+          <span class="hidden text-muted sm:block">{{> icons/chevron-down size=16}}</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+          <li><a class="dropdown-item flex items-center gap-2" href="#">{{> icons/user size=16}} Profile</a></li>
+          <li><a class="dropdown-item flex items-center gap-2" href="#">{{> icons/mail size=16}} Inbox</a></li>
+          <li><a class="dropdown-item flex items-center gap-2" href="#">{{> icons/settings size=16}} Settings</a></li>
+          <li><hr class="dropdown-divider" /></li>
+          <li><a class="dropdown-item flex items-center gap-2" href="#">{{> icons/log-out size=16}} Logout</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</header>

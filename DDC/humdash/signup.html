@@ -1,0 +1,51 @@
+{{#> auth-layout title="Sign Up"}}
+  <div class="mb-6 text-center">
+    <h1 class="mb-1 text-2xl font-bold">Create an account</h1>
+    <p class="mb-0 text-sm text-muted">Get started with {{site.name}} in less than a minute.</p>
+  </div>
+
+  <form action="{{root}}index.html" class="flex flex-col gap-4" novalidate>
+    <div class="form-field">
+      <label for="name" class="form-label">Full name</label>
+      <div class="input-group-icon">
+        {{> icons/user size=18 class="form-control-icon-start"}}
+        <input type="text" class="form-control" id="name" name="name" placeholder="John Doe" autocomplete="name" required />
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label for="email" class="form-label">Email</label>
+      <div class="input-group-icon">
+        {{> icons/mail size=18 class="form-control-icon-start"}}
+        <input type="email" class="form-control" id="email" name="email" placeholder="you@example.com" autocomplete="email" required />
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label for="password" class="form-label">Password</label>
+      {{> password-field id="password" placeholder="At least 8 characters" autocomplete="new-password"}}
+    </div>
+
+    <div class="form-field">
+      <label for="confirmPassword" class="form-label">Confirm password</label>
+      {{> password-field id="confirmPassword" placeholder="Repeat your password" autocomplete="new-password"}}
+    </div>
+
+    <div class="form-check -ms-2.5">
+      <label for="terms" class="form-check-input-wrapper">
+        <input class="form-check-input" type="checkbox" id="terms" name="terms" required />
+      </label>
+      <label for="terms" class="form-check-label text-sm">
+        I agree to the <a href="#" class="link link-primary link-hover font-medium">Terms</a> &amp;
+        <a href="#" class="link link-primary link-hover font-medium">Privacy Policy</a>
+      </label>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-full">Create account</button>
+  </form>
+
+  <p class="mt-6 mb-0 text-center text-sm text-muted">
+    Already have an account?
+    <a href="{{root}}signin.html" class="link link-primary link-hover font-medium">Sign in</a>
+  </p>
+{{/auth-layout}}
