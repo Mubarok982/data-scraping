@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ANALYTICS_MATRIX — DDC//TERM Global Telemetry</title>
+    <title>Global Analytics — DDC Portal</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <script>
         (function () {
@@ -31,7 +31,7 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['"IBM Plex Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                        sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
                         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
                     }
                 }
@@ -42,322 +42,826 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <link rel="stylesheet" href="/styles.css?v=20261125_bb_term">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23000000%22/><rect x=%224%22 y=%224%22 width=%2292%22 height=%2292%22 fill=%22none%22 stroke=%22%23ff8c00%22 stroke-width=%228%22/><text y=%22.76em%22 x=%2214%22 font-family=%22monospace%22 font-weight=%22bold%22 font-size=%2258%22 fill=%22%23ff8c00%22>D%3E</text></svg>">
+    <link rel="stylesheet" href="/styles.css?v=20261216_v5">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%234f46e5%22/><text y=%22.68em%22 x=%2228%22 font-family=%22sans-serif%22 font-weight=%22bold%22 font-size=%2256%22 fill=%22%23ffffff%22>D</text></svg>">
+    <script src="/dummy_data.js" onerror="window.DDC_DUMMY_DATA=null"></script>
 </head>
 
-<body data-page="analytics" class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
+<body data-page="analytics" class="min-h-screen antialiased selection:bg-indigo-500/20">
 
 <!-- Mobile Sidebar Overlay -->
 <div id="ddc-sidebar-overlay" onclick="ddcToggleMobileSidebar(false)"
-     class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-[1px] lg:hidden"></div>
+     class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"></div>
 
-<!-- LEFT SIDEBAR NAVBAR -->
+<!-- =========================================================================
+     10-MENU STRUCTURED SIDEBAR (SYNCHRONIZED)
+     ========================================================================= -->
 <aside id="ddc-sidebar"
-       class="fixed inset-y-0 left-0 z-50 w-56 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-150">
-    <div class="p-2.5 overflow-y-auto space-y-4">
-        <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--bb-border)]">
-            <a href="/dashboard/supabase" class="flex items-center gap-1.5 no-underline">
-                <span class="px-1.5 py-0.5 bg-[var(--bb-amber-soft)] border border-[var(--bb-amber)] text-[var(--bb-amber-bright)] font-mono font-bold text-[11px] tracking-wider">DDC//TERM</span>
+       class="fixed inset-y-0 left-0 z-50 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <div class="p-4 overflow-y-auto space-y-5">
+        <div class="flex items-center justify-between gap-2">
+            <a href="/dashboard/supabase" class="flex items-center gap-2.5 no-underline">
+                <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+                    D
+                </div>
+                <div>
+                    <div class="text-sm font-bold tracking-tight text-[var(--bb-text)] leading-none">DDC Portal</div>
+                    <div class="text-[11px] text-[var(--bb-text-muted)] mt-0.5">Data Intelligence</div>
+                </div>
             </a>
             <button type="button"
                     onclick="window.innerWidth < 1024 ? ddcToggleMobileSidebar(false) : ddcToggleDesktopSidebar()"
-                    title="Lipat Sidebar"
-                    class="bb-btn !py-0.5 !px-1.5 !text-[10px]">◀</button>
-        </div>
-
-        <div class="space-y-1">
-            <div class="px-1.5 pb-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[var(--bb-text-dim)]">Workspace</div>
-            <button type="button" onclick="bbExecuteCommand('QUAD')" class="ddc-sb-item w-full text-left">
-                <span class="truncate">⊞ 4-Pane Launchpad</span>
-                <span class="text-[9px] text-[var(--bb-green)]">QUAD</span>
+                    title="Sembunyikan Sidebar"
+                    class="p-1.5 rounded-lg text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] hover:bg-[var(--bb-bg-elev)] transition">
+                <i data-lucide="panel-left-close" class="w-4 h-4"></i>
             </button>
         </div>
 
+        <!-- Group 1: Ringkasan & Analitik -->
         <div class="space-y-1">
-            <div class="px-1.5 pb-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[var(--bb-text-dim)]">Data &amp; Arsip</div>
+            <div class="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--bb-text-dim)]">Ringkasan &amp; Insight</div>
             <a href="/dashboard/supabase" class="ddc-sb-item">
-                <span class="truncate">Data Warehouse</span>
-                <span class="text-[9px] text-[var(--bb-green)]">F2</span>
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Overview</span>
+                </span>
             </a>
-            <a href="/dashboard/bank" class="ddc-sb-item">
-                <span class="truncate">Bank Data (CSV)</span>
-                <span class="text-[9px] text-[var(--bb-text-dim)]">F3</span>
+            <a href="/dashboard/supabase?tab=explorer" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="table-2" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Data Explorer</span>
+                </span>
+            </a>
+            <a href="/dashboard/supabase?tab=insights" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="map-pinned" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Sentimen &amp; Wilayah</span>
+                </span>
+            </a>
+            <a href="/analytics" class="ddc-sb-item bb-fkey-active">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="pie-chart" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Global Analytics</span>
+                </span>
             </a>
         </div>
 
+        <!-- Group 2: Sumber Data & Scraper -->
         <div class="space-y-1">
-            <div class="px-1.5 pb-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[var(--bb-text-dim)]">Scraper Manual</div>
-            <a href="/dashboard/keyword" class="ddc-sb-item">
-                <span class="truncate">1. Keyword &amp; Trend</span>
-                <span class="text-[9px] text-[var(--bb-text-dim)]">F4</span>
-            </a>
+            <div class="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--bb-text-dim)]">Sumber &amp; Scraper</div>
             <a href="/dashboard/berita" class="ddc-sb-item">
-                <span class="truncate">2. Portal Berita</span>
-                <span class="text-[9px] text-[var(--bb-text-dim)]">F5</span>
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="newspaper" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Portal Berita</span>
+                </span>
             </a>
             <a href="/dashboard/sosmed" class="ddc-sb-item">
-                <span class="truncate">3. Social Media</span>
-                <span class="text-[9px] text-[var(--bb-text-dim)]">F6</span>
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="share-2" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Social Media</span>
+                </span>
+            </a>
+            <a href="/dashboard/keyword" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="trending-up" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Keyword &amp; Trend</span>
+                </span>
+            </a>
+            <a href="/dashboard/bank" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="folder-archive" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Bank Data (CSV)</span>
+                </span>
             </a>
         </div>
 
+        <!-- Group 3: Peluang & Operasional -->
         <div class="space-y-1">
-            <div class="px-1.5 pb-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[var(--bb-green)]">Job Hunter</div>
+            <div class="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--bb-text-dim)]">Peluang &amp; Sistem</div>
             <a href="/dashboard/project" class="ddc-sb-item">
-                <span class="truncate">4. Pencarian Project</span>
-                <span class="text-[9px] text-[var(--bb-amber)]">F7</span>
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="briefcase" class="w-4 h-4 shrink-0 text-emerald-500"></i>
+                    <span class="truncate">Job Hunter</span>
+                </span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500">FIT</span>
             </a>
-        </div>
-
-        <div class="space-y-1">
-            <div class="px-1.5 pb-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[var(--bb-text-dim)]">Analitik</div>
-            <a href="/analytics" class="ddc-sb-item bb-fkey-active">
-                <span class="truncate">Global Analytics</span>
-                <span class="text-[9px] text-[var(--bb-cyan)]">F8</span>
+            <a href="/dashboard/supabase?tab=system" class="ddc-sb-item">
+                <span class="flex items-center gap-2.5 truncate">
+                    <i data-lucide="server-cog" class="w-4 h-4 shrink-0"></i>
+                    <span class="truncate">Sistem &amp; Cron</span>
+                </span>
             </a>
         </div>
     </div>
 
-    <div class="p-2.5 border-t border-[var(--bb-border)] font-mono text-[10px] flex items-center justify-between text-[var(--bb-text-muted)]">
-        <span>CRON 8H (WIB)</span>
-        <span class="text-[var(--bb-green)]">● LIVE</span>
+    <div class="p-4 border-t border-[var(--bb-border)]">
+        <div class="p-3 rounded-xl bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-[var(--bb-text)]">Warehouse Sync</span>
+                <span id="anl-latency" class="font-mono text-[11px] text-[var(--bb-text-muted)] tabular-nums">--ms</span>
+            </div>
+            <button type="button" id="btn-anl-sync" onclick="anlSyncCsv()"
+                    class="w-full py-1.5 px-2.5 rounded-lg text-xs font-medium bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] border border-[var(--bb-border)] text-[var(--bb-text)] transition">
+                Sinkronkan CSV ke DB
+            </button>
+        </div>
     </div>
 </aside>
 
 <!-- =========================================================================
-     TOP SYSTEM BAR (BLOOMBERG TERMINAL CHROME)
+     CLEAN TOP HEADER BAR
      ========================================================================= -->
-<header class="sticky top-0 z-40 border-b border-[var(--bb-border)] bg-[var(--bb-bg)]">
-    <div class="px-2.5 py-1 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bb-border)] bg-[var(--bb-bg-elev)]">
-        <div class="flex items-center gap-2 min-w-0">
+<header class="sticky top-0 z-40 border-b border-[var(--bb-border)] bg-[var(--bb-bg)]/90 backdrop-blur-md">
+    <div class="px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
             <button type="button" onclick="ddcToggleMobileSidebar(true)" aria-label="Buka Sidebar"
-                    class="lg:hidden bb-btn !py-0.5 !px-1.5 !text-[10px]">☰</button>
+                    class="lg:hidden p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] text-[var(--bb-text)]">
+                <i data-lucide="menu" class="w-4 h-4"></i>
+            </button>
             <button type="button" id="ddc-sidebar-reopen" onclick="ddcToggleDesktopSidebar()" title="Tampilkan Sidebar"
-                    class="hidden bb-btn !py-0.5 !px-1.5 !text-[10px]">☰ NAV</button>
-
-            <span class="font-mono text-[10px] text-[var(--bb-text-muted)] tracking-wider truncate">
-                GLOBAL ANALYTICS MATRIX
-            </span>
-
-            <span class="hidden md:inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--bb-green)]/40 bg-[var(--bb-green-soft)] text-[var(--bb-green)] font-mono text-[10px]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[var(--bb-green)]"></span>
-                WAREHOUSE:LIVE
-            </span>
-            <span class="hidden lg:inline font-mono text-[10px] text-[var(--bb-text-muted)]">
-                API:<span id="bb-api-latency" class="text-[var(--bb-cyan)]">--ms</span>
-            </span>
-            <span class="hidden lg:inline font-mono text-[10px] text-[var(--bb-text-muted)]">
-                CRON_NEXT:<span id="bb-cron-countdown" class="text-[var(--bb-amber)]">--:--:--</span>
-            </span>
-        </div>
-
-        <div class="flex items-center gap-1.5 flex-wrap">
-            <span id="bb-wib-clock" class="font-mono text-[10px] px-1.5 py-0.5 border border-[var(--bb-border)] bg-[var(--bb-panel)] text-[var(--bb-amber)]">
-                --:--:-- WIB
-            </span>
-
-            <button type="button" onclick="bbToggleHelpModal(true)" class="bb-btn !py-0.5 !px-1.5 !text-[10px]">? HELP</button>
-
-            <button type="button" id="ddc-theme-toggle" onclick="ddcToggleTheme(event)" class="bb-btn !py-0.5 !px-1.5 !text-[10px]">
-                <i data-lucide="sun" class="w-3 h-3 hidden dark:inline text-amber-400"></i>
-                <i data-lucide="moon" class="w-3 h-3 inline dark:hidden"></i>
-                <span class="hidden sm:inline">THEME</span>
+                    class="hidden p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] text-[var(--bb-text)]">
+                <i data-lucide="panel-left-open" class="w-4 h-4"></i>
             </button>
 
-            <button type="button" onclick="bbLoadAnalyticsPage()" class="bb-btn !py-0.5 !px-1.5 !text-[10px]">
-                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                <span class="hidden sm:inline">REFRESH</span>
-            </button>
-
-            <a href="/docs" target="_blank" class="bb-btn bb-btn-amber !py-0.5 !px-2 !text-[10px]">API /DOCS ↗</a>
-        </div>
-    </div>
-
-    <!-- Command Line Bar + Action Keys -->
-    <div class="px-2.5 py-1.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2 border-b border-[var(--bb-border)] bg-[var(--bb-panel)]">
-        <div class="relative flex items-center gap-1.5 flex-1 min-w-0 max-w-2xl">
-            <span class="font-mono text-[11px] font-bold text-[var(--bb-amber)] shrink-0 select-none">CMD&gt;</span>
-            <div class="relative flex-1 min-w-0">
-                <input id="bb-cmd-input" type="text" autocomplete="off" spellcheck="false"
-                       placeholder="Ketik langsung di mana saja: NW PRABOWO | IG #AI | JOB FLUTTER | QUAD | MENU"
-                       class="bb-input !py-1 !px-2 !text-[11px] uppercase placeholder:normal-case placeholder:text-[var(--bb-text-dim)]">
-                <div id="bb-cmd-ac" class="hidden absolute left-0 right-0 top-full mt-0.5 z-50 max-h-64 overflow-y-auto"></div>
+            <div class="min-w-0">
+                <h1 class="text-sm sm:text-base font-bold text-[var(--bb-text)] tracking-tight truncate">
+                    Global Analytics
+                </h1>
+                <p class="hidden md:block text-xs text-[var(--bb-text-muted)] truncate">
+                    Agregasi makro lintas tabel data warehouse: wilayah, tokoh, kata kunci, sentimen, dan pangsa platform.
+                </p>
             </div>
-            <button type="button" id="bb-cmd-go" onclick="bbRunCommandFromInput()" class="bb-key-action !py-1 !px-2.5 !text-[11px] shrink-0">
-                &lt;GO&gt; ↵
-            </button>
         </div>
-        <div class="flex items-center gap-1 overflow-x-auto pb-0.5 lg:pb-0">
-            <button type="button" id="bb-btn-back" onclick="bbNavBack()" disabled class="bb-key-action">&lt;BACK&gt;</button>
-            <button type="button" id="bb-btn-fwd" onclick="bbNavForward()" disabled class="bb-key-action">&lt;FWD&gt;</button>
-            <button type="button" onclick="bbToggleMenuModal(true)" class="bb-key-action">&lt;MENU&gt;</button>
-            <button type="button" onclick="bbExecuteCommand('QUAD')" class="bb-key-action">&lt;QUAD&gt;</button>
-        </div>
-    </div>
 
-    <div class="bb-ticker-wrap">
-        <div class="bb-ticker-label"><span>ANALYTICS_FEED</span></div>
-        <div class="bb-ticker-track-viewport">
-            <div id="bb-ticker-track" class="bb-ticker-track">
-                <span class="bb-tick-item text-[var(--bb-text-muted)]">MEMUAT GLOBAL ANALYTICS MATRIX...</span>
-            </div>
+        <div class="flex items-center gap-2">
+            <select id="anl-domain-filter" onchange="loadGlobalAnalytics()" aria-label="Filter Domain"
+                    class="bb-input !w-36 !py-1.5 !px-2.5 !text-xs hidden sm:block">
+                <option value="all" selected>Semua Domain</option>
+                <option value="berita">Portal Berita</option>
+                <option value="keyword_trending">Keyword &amp; Trend</option>
+                <option value="instagram">Instagram</option>
+                <option value="tiktok">TikTok</option>
+                <option value="facebook">Facebook</option>
+                <option value="twitter">Twitter / X</option>
+                <option value="threads">Threads</option>
+                <option value="linkedin">LinkedIn</option>
+            </select>
+
+            <select id="anl-days-filter" onchange="loadGlobalAnalytics()" aria-label="Rentang Waktu"
+                    class="bb-input !w-28 !py-1.5 !px-2.5 !text-xs hidden md:block">
+                <option value="0" selected>Semua Waktu</option>
+                <option value="1">24 Jam</option>
+                <option value="3">3 Hari</option>
+                <option value="7">7 Hari</option>
+                <option value="30">30 Hari</option>
+            </select>
+
+            <button type="button" id="ddc-theme-toggle" onclick="ddcToggleTheme()" title="Ganti Tema"
+                    class="p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] transition">
+                <i data-lucide="sun" class="w-4 h-4 hidden dark:inline text-amber-400"></i>
+                <i data-lucide="moon" class="w-4 h-4 inline dark:hidden"></i>
+            </button>
+
+            <button type="button" onclick="loadGlobalAnalytics()" title="Muat Ulang Analitik"
+                    class="p-2 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] text-[var(--bb-text-muted)] hover:text-[var(--bb-text)] transition">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+
+            <a href="/docs" target="_blank" title="Swagger API Docs"
+               class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--bb-border)] bg-[var(--bb-panel)] hover:bg-[var(--bb-panel-hover)] text-xs font-medium text-[var(--bb-text)] transition">
+                <span>API</span>
+                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-[var(--bb-text-muted)]"></i>
+            </a>
         </div>
     </div>
 </header>
 
-<!-- KPI Telemetry Strip -->
-<div class="px-2.5 pt-2 pb-1">
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-1.5">
-        <div class="bb-kpi-cell">
-            <div class="flex justify-between font-mono text-[10px] text-[var(--bb-text-muted)]">
-                <span>TOTAL_DATA</span><span class="text-[var(--bb-cyan)]">4 domain tables</span>
-            </div>
-            <div id="kpi-raw" class="font-mono text-lg font-bold text-[var(--bb-text)] mt-0.5">0</div>
-        </div>
-        <div class="bb-kpi-cell">
-            <div class="flex justify-between font-mono text-[10px] text-[var(--bb-text-muted)]">
-                <span>NEWS_WIRE</span><span class="text-[var(--bb-green)]">news.articles</span>
-            </div>
-            <div id="kpi-news" class="font-mono text-lg font-bold text-[var(--bb-green)] mt-0.5">0</div>
-        </div>
-        <div class="bb-kpi-cell">
-            <div class="flex justify-between font-mono text-[10px] text-[var(--bb-text-muted)]">
-                <span>KEYWORDS</span><span class="text-[var(--bb-amber)]">keyword.keywords</span>
-            </div>
-            <div id="kpi-kw" class="font-mono text-lg font-bold text-[var(--bb-amber)] mt-0.5">0</div>
-        </div>
-        <div class="bb-kpi-cell">
-            <div class="flex justify-between font-mono text-[10px] text-[var(--bb-text-muted)]">
-                <span>SOSMED_POSTS</span><span class="text-[var(--bb-cyan)]">social.posts</span>
-            </div>
-            <div id="kpi-social" class="font-mono text-lg font-bold text-[var(--bb-cyan)] mt-0.5">0</div>
-        </div>
-    </div>
-</div>
+<!-- =========================================================================
+     MAIN FULL-WIDTH GLOBAL ANALYTICS WORKSPACE
+     ========================================================================= -->
+<main class="px-4 sm:px-6 py-6 space-y-6 max-w-[1480px] mx-auto">
 
-<!-- MAIN ANALYTICS WORKSPACE -->
-<main class="px-2.5 py-1.5 grid grid-cols-1 xl:grid-cols-12 gap-1.5 items-start">
-    <!-- Left Telemetry & Sync -->
-    <aside class="xl:col-span-3 space-y-1.5">
+    <!-- 1. 4 SUMMARY KPI CARDS -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bb-kpi-cell">
+            <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                <span class="font-medium">Total Rekaman Dianalisis</span>
+                <i data-lucide="database" class="w-4 h-4 text-indigo-400"></i>
+            </div>
+            <div class="flex items-baseline justify-between mt-2.5">
+                <span id="anl-kpi-total" class="text-2xl sm:text-3xl font-bold text-[var(--bb-text)] tabular-nums">0</span>
+                <span class="text-xs text-[var(--bb-text-dim)]">Agregasi DB</span>
+            </div>
+        </div>
+
+        <div class="bb-kpi-cell">
+            <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                <span class="font-medium">Wilayah Terdeteksi</span>
+                <i data-lucide="map-pin" class="w-4 h-4 text-sky-400"></i>
+            </div>
+            <div class="flex items-baseline justify-between mt-2.5">
+                <span id="anl-kpi-locations" class="text-2xl sm:text-3xl font-bold text-[var(--bb-text)] tabular-nums">0</span>
+                <span id="anl-kpi-top-loc" class="text-xs text-sky-400 truncate max-w-[130px]">-</span>
+            </div>
+        </div>
+
+        <div class="bb-kpi-cell">
+            <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                <span class="font-medium">Tokoh &amp; Entitas Utama</span>
+                <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
+            </div>
+            <div class="flex items-baseline justify-between mt-2.5">
+                <span id="anl-kpi-entities" class="text-2xl sm:text-3xl font-bold text-[var(--bb-text)] tabular-nums">0</span>
+                <span id="anl-kpi-top-person" class="text-xs text-amber-400 truncate max-w-[130px]">-</span>
+            </div>
+        </div>
+
+        <div class="bb-kpi-cell">
+            <div class="flex items-center justify-between text-xs text-[var(--bb-text-muted)]">
+                <span class="font-medium">Sentimen Dominan</span>
+                <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <div class="flex items-baseline justify-between mt-2.5">
+                <span id="anl-kpi-sentiment" class="text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums">-</span>
+                <span id="anl-kpi-sentiment-pct" class="text-xs text-[var(--bb-text-dim)]">0%</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. 3 AUTOMATED EXECUTIVE INSIGHT CARDS -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="ddc-insight-card">
+            <div class="flex items-center gap-2 text-xs font-semibold text-sky-400">
+                <i data-lucide="compass" class="w-4 h-4"></i>
+                <span>Fokus Geografis Utama</span>
+            </div>
+            <div id="ins-anl-geo" class="text-sm font-bold text-[var(--bb-text)]">
+                Memetakan sebaran provinsi...
+            </div>
+            <div id="ins-anl-geo-sub" class="text-xs text-[var(--bb-text-muted)]">
+                Wilayah dengan konsentrasi pemberitaan dan percakapan tertinggi.
+            </div>
+        </div>
+
+        <div class="ddc-insight-card">
+            <div class="flex items-center gap-2 text-xs font-semibold text-amber-400">
+                <i data-lucide="flame" class="w-4 h-4"></i>
+                <span>Tokoh &amp; Isu Paling Menonjol</span>
+            </div>
+            <div id="ins-anl-entity" class="text-sm font-bold text-[var(--bb-text)]">
+                Menganalisis tokoh dan kata kunci...
+            </div>
+            <div id="ins-anl-entity-sub" class="text-xs text-[var(--bb-text-muted)]">
+                Kombinasi figur publik dan topik yang mendominasi narasi.
+            </div>
+        </div>
+
+        <div class="ddc-insight-card">
+            <div class="flex items-center gap-2 text-xs font-semibold text-indigo-400">
+                <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                <span>Kontribusi Sumber Data</span>
+            </div>
+            <div id="ins-anl-platform" class="text-sm font-bold text-[var(--bb-text)]">
+                Menghitung distribusi kanal...
+            </div>
+            <div id="ins-anl-platform-sub" class="text-xs text-[var(--bb-text-muted)]">
+                Kanal penyumbang volume rekaman terbesar di warehouse.
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. 6 CORE ANALYTICS CHARTS (2-COLUMN CLEAN GRID) -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="bb-panel">
             <div class="bb-panel-header">
-                <span>[P0] WAREHOUSE TELEMETRY</span>
-                <span class="bb-panel-sub">AUTO 30S</span>
-            </div>
-            <div class="bb-panel-body space-y-2 font-mono text-[11px]">
-                <div class="bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] p-2 space-y-1">
-                    <div class="flex justify-between"><span class="text-[var(--bb-text-muted)]">news.articles</span><span id="st-news" class="font-bold text-[var(--bb-green)]">0</span></div>
-                    <div class="flex justify-between"><span class="text-[var(--bb-text-muted)]">keyword.keys</span><span id="st-keywords" class="font-bold text-[var(--bb-amber)]">0</span></div>
-                    <div class="flex justify-between"><span class="text-[var(--bb-text-muted)]">trend.snaps</span><span id="st-trends" class="font-bold text-[var(--bb-amber-bright)]">0</span></div>
-                    <div class="flex justify-between"><span class="text-[var(--bb-text-muted)]">social.posts</span><span id="st-posts" class="font-bold text-[#b58aa5]">0</span></div>
-                    <div class="flex justify-between"><span class="text-[var(--bb-text-muted)]">4 domain tables</span><span id="st-raw" class="font-bold text-[var(--bb-cyan)]">0</span></div>
+                <div class="min-w-0">
+                    <span>Geo Polarization</span>
+                    <span class="bb-panel-sub ml-2">Sebaran Provinsi &amp; Wilayah</span>
                 </div>
-                <div class="bg-[var(--bb-bg-elev)] border border-[var(--bb-border)] p-2 space-y-1">
-                    <div class="flex justify-between gap-2"><span class="text-[var(--bb-text-muted)]">CRON_NEXT</span><span id="cron-next" class="text-[var(--bb-cyan)] truncate">-</span></div>
-                    <div class="flex justify-between gap-2"><span class="text-[var(--bb-text-muted)]">STATUS</span><span id="cron-status" class="text-[var(--bb-amber)]">idle</span></div>
-                </div>
-                <button type="button" onclick="bbSyncAnalyticsCsv()" id="btn-sync" class="bb-btn bb-btn-amber w-full">
-                    ↻ SYNC ALL CSV → KANTOR
+                <button type="button" onclick="bbToggleMaximize(this)" title="Perbesar" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
                 </button>
             </div>
+            <div class="bb-panel-body">
+                <div class="bb-chart-wrap h-60"><canvas id="chartAnlLocations"></canvas></div>
+            </div>
         </div>
 
         <div class="bb-panel">
             <div class="bb-panel-header">
-                <span>[P5] LIVE TERMINAL LOG</span>
-                <button type="button" onclick="bbClearTerminalLog()" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[CLR]</button>
-            </div>
-            <div class="bb-panel-body !p-1.5">
-                <div id="bb-terminal-log">
-                    <div class="text-[var(--bb-text-muted)]">[BOOT] ANALYTICS_MATRIX aktif.</div>
+                <div class="min-w-0">
+                    <span>Top Figures</span>
+                    <span class="bb-panel-sub ml-2">Tokoh &amp; Akun Paling Sering Disebut</span>
                 </div>
+                <button type="button" onclick="bbToggleMaximize(this)" title="Perbesar" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
-        </div>
-    </aside>
-
-    <!-- 6-Chart Matrix -->
-    <section class="xl:col-span-9 grid grid-cols-1 lg:grid-cols-2 gap-1.5">
-        <div class="bb-panel">
-            <div class="bb-panel-header">
-                <span>[A1] GEO POLARIZATION (WILAYAH)</span>
-                <button type="button" onclick="bbToggleMaximize(this)" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[⛶]</button>
+            <div class="bb-panel-body">
+                <div class="bb-chart-wrap h-60"><canvas id="chartAnlPeople"></canvas></div>
             </div>
-            <div class="bb-panel-body"><div class="bb-chart-wrap h-60"><canvas id="chartLoc"></canvas></div></div>
         </div>
 
         <div class="bb-panel">
             <div class="bb-panel-header">
-                <span>[A2] TOP TRENDING FIGURES</span>
-                <button type="button" onclick="bbToggleMaximize(this)" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[⛶]</button>
+                <div class="min-w-0">
+                    <span>Top Keywords</span>
+                    <span class="bb-panel-sub ml-2">Kata Kunci &amp; Topik Dominan</span>
+                </div>
+                <button type="button" onclick="bbToggleMaximize(this)" title="Perbesar" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
-            <div class="bb-panel-body"><div class="bb-chart-wrap h-60"><canvas id="chartPpl"></canvas></div></div>
+            <div class="bb-panel-body">
+                <div class="bb-chart-wrap h-60"><canvas id="chartAnlKeywords"></canvas></div>
+            </div>
         </div>
 
         <div class="bb-panel">
             <div class="bb-panel-header">
-                <span>[A3] TOP SEARCHED KEYWORDS</span>
-                <button type="button" onclick="bbToggleMaximize(this)" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[⛶]</button>
+                <div class="min-w-0">
+                    <span>Ingestion Timeline</span>
+                    <span class="bb-panel-sub ml-2">Volume Rekaman Harian</span>
+                </div>
+                <button type="button" onclick="bbToggleMaximize(this)" title="Perbesar" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
-            <div class="bb-panel-body"><div class="bb-chart-wrap h-60"><canvas id="chartKw"></canvas></div></div>
+            <div class="bb-panel-body">
+                <div class="bb-chart-wrap h-60"><canvas id="chartAnlTimeline"></canvas></div>
+            </div>
         </div>
 
         <div class="bb-panel">
             <div class="bb-panel-header">
-                <span>[A4] INGESTION TIMELINE</span>
-                <button type="button" onclick="bbToggleMaximize(this)" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[⛶]</button>
+                <div class="min-w-0">
+                    <span>Sentiment Ratio</span>
+                    <span class="bb-panel-sub ml-2">Polaritas Positif · Netral · Negatif</span>
+                </div>
+                <button type="button" onclick="bbToggleMaximize(this)" title="Perbesar" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
-            <div class="bb-panel-body"><div class="bb-chart-wrap h-60"><canvas id="chartTime"></canvas></div></div>
+            <div class="bb-panel-body">
+                <div class="bb-chart-wrap h-60"><canvas id="chartAnlSentiment"></canvas></div>
+            </div>
         </div>
 
         <div class="bb-panel">
             <div class="bb-panel-header">
-                <span>[A5] GLOBAL SENTIMENT RATIO</span>
-                <button type="button" onclick="bbToggleMaximize(this)" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[⛶]</button>
+                <div class="min-w-0">
+                    <span>Platform Share</span>
+                    <span class="bb-panel-sub ml-2">Proporsi Sumber Data Warehouse</span>
+                </div>
+                <button type="button" onclick="bbToggleMaximize(this)" title="Perbesar" class="text-[var(--bb-text-muted)] hover:text-[var(--bb-text)]">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                </button>
             </div>
-            <div class="bb-panel-body"><div class="bb-chart-wrap h-56"><canvas id="chartSent"></canvas></div></div>
+            <div class="bb-panel-body">
+                <div class="bb-chart-wrap h-60"><canvas id="chartAnlPlatforms"></canvas></div>
+            </div>
         </div>
+    </section>
 
-        <div class="bb-panel">
-            <div class="bb-panel-header">
-                <span>[A6] PLATFORM SHARE OF VOICE</span>
-                <button type="button" onclick="bbToggleMaximize(this)" class="text-[10px] text-[var(--bb-text-muted)] hover:text-[var(--bb-amber)]">[⛶]</button>
+    <!-- 4. TOP TRENDING ITEMS SUMMARY TABLE -->
+    <section class="bb-panel">
+        <div class="bb-panel-header">
+            <div class="flex items-center gap-2.5">
+                <span>Sorotan Konten &amp; Isu Teratas</span>
+                <span id="anl-table-count" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--bb-amber-soft)] text-[var(--bb-amber-bright)] tabular-nums">
+                    0 item
+                </span>
             </div>
-            <div class="bb-panel-body"><div class="bb-chart-wrap h-56"><canvas id="chartPlat"></canvas></div></div>
+            <a href="/dashboard/supabase?tab=explorer" class="bb-btn !py-1 !px-3 !text-xs">
+                Buka Data Explorer →
+            </a>
+        </div>
+        <div class="bb-panel-body !p-0">
+            <div class="bb-table-scroll overflow-x-auto max-h-[380px]">
+                <table class="w-full text-left tabular-nums border-collapse">
+                    <thead class="sticky top-0 z-10">
+                        <tr>
+                            <th>Platform / Sumber</th>
+                            <th>Judul / Topik</th>
+                            <th>Wilayah</th>
+                            <th>Sentimen</th>
+                            <th class="text-right">Skor / Engagement</th>
+                        </tr>
+                    </thead>
+                    <tbody id="anl-top-table-body">
+                        <tr><td colspan="5" class="p-8 text-center text-xs text-[var(--bb-text-muted)]">Memuat analitik global...</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </section>
 </main>
 
-<!-- BLOOMBERG MENU DIRECTORY MODAL (MENU <GO>) -->
-<div id="bb-menu-modal" onclick="if(event.target===this) bbToggleMenuModal(false)"
-     class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-[1px] flex items-center justify-center p-4">
-    <div class="bb-panel w-full max-w-3xl border-[var(--bb-amber)]">
-        <div class="bb-panel-header">
-            <span>DDC//TERM — BLOOMBERG FUNCTION MENU (&lt;MENU&gt; DIRECTORY)</span>
-            <button type="button" onclick="bbToggleMenuModal(false)" class="bb-btn !py-0.5 !px-1.5 !text-[10px]">✕ ESC</button>
-        </div>
-        <div class="bb-panel-body grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]" id="bb-menu-grid"></div>
-    </div>
-</div>
+<script>
+const anlCharts = {};
+let lastAnalyticsPayload = null;
 
-<!-- HELP MODAL -->
-<div id="bb-help-modal" onclick="if(event.target===this) bbToggleHelpModal(false)"
-     class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-[1px] flex items-center justify-center p-4">
-    <div class="bb-panel w-full max-w-2xl border-[var(--bb-amber)]">
-        <div class="bb-panel-header">
-            <span>DDC//TERM — COMMAND &amp; SHORTCUT REFERENCE</span>
-            <button type="button" onclick="bbToggleHelpModal(false)" class="bb-btn !py-0.5 !px-1.5 !text-[10px]">✕ ESC</button>
-        </div>
-        <div class="bb-panel-body space-y-2 font-mono text-[11px]">
-            <div><span class="text-[var(--bb-cyan)]">SUPA [DOMAIN] [KW]</span> — Kembali ke Explorer Supabase</div>
-            <div><span class="text-[var(--bb-cyan)]">NEWS KOMBINE [TOPIK]</span> — Buka/Jalankan Scraper Berita</div>
-            <div><span class="text-[var(--bb-cyan)]">SOC IG/TT/FB/TW/LI [KW]</span> — Buka/Jalankan Scraper Sosmed</div>
-            <div><span class="text-[var(--bb-cyan)]">JOB [KEYWORD]</span> — Buka Job Hunter Desk</div>
-            <div><span class="text-[var(--bb-green)]">/</span> atau <span class="text-[var(--bb-green)]">Ctrl+K</span> — Fokus Command Bar • <span class="text-[var(--bb-green)]">Esc</span> — Tutup Modal / Un-maximize</div>
-        </div>
-    </div>
-</div>
+function ddcToggleMobileSidebar(open) {
+    const sb = document.getElementById('ddc-sidebar');
+    const ov = document.getElementById('ddc-sidebar-overlay');
+    if (!sb) return;
+    const show = typeof open === 'boolean' ? open : !sb.classList.contains('ddc-sb-open');
+    sb.classList.toggle('ddc-sb-open', show);
+    if (ov) ov.classList.toggle('hidden', !show);
+}
 
-<script src="/app.js?v=20261207_proj_fix"></script>
+function ddcToggleDesktopSidebar() {
+    document.body.classList.toggle('ddc-sb-collapsed');
+    try {
+        localStorage.setItem('ddc_sb_collapsed', document.body.classList.contains('ddc-sb-collapsed') ? '1' : '0');
+    } catch (e) {}
+}
+
+function ddcToggleTheme() {
+    const isDark = document.documentElement.classList.toggle('dark');
+    try {
+        localStorage.setItem('ddc_theme', isDark ? 'dark' : 'light');
+    } catch (e) {}
+    if (lastAnalyticsPayload) {
+        renderAnalyticsCharts(lastAnalyticsPayload);
+    }
+}
+
+function bbToggleMaximize(btn) {
+    const panel = btn.closest('.bb-panel');
+    if (!panel) return;
+    panel.classList.toggle('bb-maximized');
+    Object.values(anlCharts).forEach(ch => ch && ch.resize());
+}
+
+function getChartTheme() {
+    const dark = document.documentElement.classList.contains('dark');
+    return {
+        text: dark ? '#94a3b8' : '#64748b',
+        grid: dark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(15, 23, 42, 0.07)',
+        palette: ['#6366f1', '#38bdf8', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6', '#14b8a6', '#ec4899']
+    };
+}
+
+function destroyAnlChart(key) {
+    if (anlCharts[key]) {
+        anlCharts[key].destroy();
+        delete anlCharts[key];
+    }
+}
+
+function toPairs(input, max = 10) {
+    if (!input) return [];
+    if (Array.isArray(input)) {
+        return input.slice(0, max).map(item => {
+            if (Array.isArray(item)) return [String(item[0] ?? '-'), Number(item[1] ?? 0)];
+            if (typeof item === 'object' && item !== null) {
+                const label = item.label || item.name || item.province || item.location || item.keyword || item.platform || item.date || item.key || '-';
+                const val = Number(item.count ?? item.value ?? item.total ?? item.score ?? 0);
+                return [String(label), val];
+            }
+            return [String(item), 1];
+        });
+    }
+    if (typeof input === 'object') {
+        return Object.entries(input)
+            .map(([k, v]) => [String(k), Number(v) || 0])
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, max);
+    }
+    return [];
+}
+
+function renderHorizontalBar(canvasId, key, pairs, color) {
+    destroyAnlChart(key);
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const theme = getChartTheme();
+    const safePairs = pairs.length ? pairs : [['Belum ada data', 0]];
+
+    anlCharts[key] = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: safePairs.map(p => p[0].length > 26 ? p[0].slice(0, 25) + '…' : p[0]),
+            datasets: [{
+                data: safePairs.map(p => p[1]),
+                backgroundColor: color,
+                borderRadius: 6,
+                barThickness: 16
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { color: theme.grid }, ticks: { color: theme.text, font: { size: 11 } } },
+                y: { grid: { display: false }, ticks: { color: theme.text, font: { size: 11 } } }
+            }
+        }
+    });
+}
+
+function renderTimelineChart(pairs) {
+    destroyAnlChart('timeline');
+    const canvas = document.getElementById('chartAnlTimeline');
+    if (!canvas) return;
+    const theme = getChartTheme();
+    const safePairs = pairs.length ? pairs : [['Hari ini', 0]];
+
+    anlCharts.timeline = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: safePairs.map(p => p[0]),
+            datasets: [{
+                label: 'Rekaman',
+                data: safePairs.map(p => p[1]),
+                borderColor: '#6366f1',
+                backgroundColor: 'rgba(99, 102, 241, 0.14)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.35,
+                pointRadius: 3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: theme.text, font: { size: 11 }, maxRotation: 0 } },
+                y: { beginAtZero: true, grid: { color: theme.grid }, ticks: { color: theme.text, font: { size: 11 } } }
+            }
+        }
+    });
+}
+
+function renderSentimentChart(sentObj) {
+    destroyAnlChart('sentiment');
+    const canvas = document.getElementById('chartAnlSentiment');
+    if (!canvas) return;
+    const theme = getChartTheme();
+
+    const pos = Number(sentObj?.positive ?? sentObj?.positif ?? 0);
+    const neu = Number(sentObj?.neutral ?? sentObj?.netral ?? 0);
+    const neg = Number(sentObj?.negative ?? sentObj?.negatif ?? 0);
+
+    anlCharts.sentiment = new Chart(canvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Positif', 'Netral', 'Negatif'],
+            datasets: [{
+                data: [pos, neu, neg],
+                backgroundColor: ['#10b981', '#64748b', '#f43f5e'],
+                borderWidth: 0,
+                hoverOffset: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: {
+                legend: { position: 'right', labels: { color: theme.text, boxWidth: 12, font: { size: 11 } } }
+            }
+        }
+    });
+}
+
+function renderPlatformChart(pairs) {
+    destroyAnlChart('platforms');
+    const canvas = document.getElementById('chartAnlPlatforms');
+    if (!canvas) return;
+    const theme = getChartTheme();
+    const safePairs = pairs.length ? pairs : [['Warehouse', 0]];
+
+    anlCharts.platforms = new Chart(canvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: safePairs.map(p => p[0]),
+            datasets: [{
+                data: safePairs.map(p => p[1]),
+                backgroundColor: theme.palette,
+                borderWidth: 0,
+                hoverOffset: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: {
+                legend: { position: 'right', labels: { color: theme.text, boxWidth: 12, font: { size: 11 } } }
+            }
+        }
+    });
+}
+
+function renderAnalyticsCharts(data) {
+    const src = data?.analytics || data || {};
+
+    const locPairs = toPairs(src.locations || src.geo || src.provinces, 8);
+    const peoplePairs = toPairs(src.people || src.figures || src.top_figures || src.authors, 8);
+    const kwPairs = toPairs(src.keywords || src.top_keywords || src.hashtags, 8);
+    const timePairs = toPairs(src.timeline || src.daily || src.ingestion_timeline, 14);
+    const sentObj = src.sentiment || src.sentiment_summary || {};
+    const platPairs = toPairs(src.platforms || src.platform_share || src.sources, 8);
+
+    renderHorizontalBar('chartAnlLocations', 'locations', locPairs, '#38bdf8');
+    renderHorizontalBar('chartAnlPeople', 'people', peoplePairs, '#f59e0b');
+    renderHorizontalBar('chartAnlKeywords', 'keywords', kwPairs, '#6366f1');
+    renderTimelineChart(timePairs);
+    renderSentimentChart(sentObj);
+    renderPlatformChart(platPairs);
+
+    const totalRecords = Number(src.total_records ?? src.total ?? platPairs.reduce((acc, p) => acc + p[1], 0));
+    document.getElementById('anl-kpi-total').textContent = totalRecords.toLocaleString('id-ID');
+    document.getElementById('anl-kpi-locations').textContent = locPairs.length.toLocaleString('id-ID');
+    document.getElementById('anl-kpi-top-loc').textContent = locPairs[0] ? `${locPairs[0][0]} (${locPairs[0][1]})` : '-';
+    document.getElementById('anl-kpi-entities').textContent = peoplePairs.length.toLocaleString('id-ID');
+    document.getElementById('anl-kpi-top-person').textContent = peoplePairs[0] ? `${peoplePairs[0][0]} (${peoplePairs[0][1]})` : '-';
+
+    // Populate Plain-Language Insight Cards
+    document.getElementById('ins-anl-geo').textContent = locPairs[0]
+        ? `${locPairs[0][0]} memimpin dengan ${locPairs[0][1].toLocaleString('id-ID')} rekaman`
+        : 'Sebaran nasional merata';
+    document.getElementById('ins-anl-geo-sub').textContent = locPairs[1]
+        ? `Diikuti oleh ${locPairs[1][0]} (${locPairs[1][1]}) dan ${locPairs[2]?.[0] || 'wilayah lainnya'}.`
+        : 'Tambahkan filter domain untuk melihat polarisasi per kanal.';
+
+    document.getElementById('ins-anl-entity').textContent = peoplePairs[0]
+        ? `${peoplePairs[0][0]} · Topik "${kwPairs[0]?.[0] || '-'}"`
+        : (kwPairs[0] ? `Kata kunci "${kwPairs[0][0]}" paling dominan` : 'Belum ada entitas dominan');
+    document.getElementById('ins-anl-entity-sub').textContent = kwPairs[0]
+        ? `Kata kunci "${kwPairs[0][0]}" muncul sebanyak ${kwPairs[0][1].toLocaleString('id-ID')} kali.`
+        : 'Menunggu agregasi kata kunci terbaru.';
+
+    const topPlat = platPairs[0];
+    const platPct = topPlat && totalRecords > 0 ? Math.round((topPlat[1] / totalRecords) * 100) : 0;
+    document.getElementById('ins-anl-platform').textContent = topPlat
+        ? `${topPlat[0]} menyumbang ${platPct}% volume data`
+        : 'Multi-sumber terintegrasi';
+    document.getElementById('ins-anl-platform-sub').textContent = platPairs.length > 1
+        ? `Tersebar di ${platPairs.length} sumber aktif (${platPairs.slice(0, 3).map(p => p[0]).join(', ')}).`
+        : 'Seluruh data tersinkronisasi di PostgreSQL warehouse.';
+
+    const pos = Number(sentObj?.positive ?? sentObj?.positif ?? 0);
+    const neu = Number(sentObj?.neutral ?? sentObj?.netral ?? 0);
+    const neg = Number(sentObj?.negative ?? sentObj?.negatif ?? 0);
+    const sentTotal = pos + neu + neg;
+    if (sentTotal > 0) {
+        const entries = [
+            ['Positif', pos, 'text-emerald-400'],
+            ['Netral', neu, 'text-[var(--bb-text)]'],
+            ['Negatif', neg, 'text-rose-400']
+        ].sort((a, b) => b[1] - a[1]);
+        const topSent = entries[0];
+        const sentEl = document.getElementById('anl-kpi-sentiment');
+        sentEl.textContent = topSent[0];
+        sentEl.className = `text-2xl sm:text-3xl font-bold tabular-nums ${topSent[2]}`;
+        document.getElementById('anl-kpi-sentiment-pct').textContent = `${Math.round((topSent[1] / sentTotal) * 100)}% dari ${sentTotal.toLocaleString('id-ID')}`;
+    } else {
+        document.getElementById('anl-kpi-sentiment').textContent = 'Netral';
+        document.getElementById('anl-kpi-sentiment-pct').textContent = 'Belum ada skor';
+    }
+
+    const items = Array.isArray(src.viral) ? src.viral : (Array.isArray(src.highlights) ? src.highlights : []);
+    const tbody = document.getElementById('anl-top-table-body');
+    document.getElementById('anl-table-count').textContent = `${items.length} item`;
+
+    if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-xs text-[var(--bb-text-muted)]">Gunakan filter domain atau sinkronkan data untuk melihat sorotan konten.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = items.slice(0, 20).map(row => {
+        const plat = row.platform || row.source || row.domain || '-';
+        const title = row.title || row.text || row.keyword || '-';
+        const url = row.url || row.link || '';
+        const loc = row.location || row.province || 'Nasional';
+        const sent = String(row.sentiment || 'neutral').toLowerCase();
+        const score = Number(row.engagement ?? row.score ?? row.likes ?? 0).toLocaleString('id-ID');
+        const badgeCls = sent.includes('pos') ? 'bb-badge-green' : (sent.includes('neg') ? 'bb-badge-red' : '');
+
+        return `<tr>
+            <td><span class="bb-badge">${escapeHtml(plat)}</span></td>
+            <td class="max-w-md truncate">${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>` : escapeHtml(title)}</td>
+            <td class="text-[var(--bb-text-muted)]">${escapeHtml(loc)}</td>
+            <td><span class="bb-badge ${badgeCls}">${escapeHtml(sent)}</span></td>
+            <td class="text-right font-mono">${score}</td>
+        </tr>`;
+    }).join('');
+}
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function getAuthHeaders() {
+    const headers = { 'Content-Type': 'application/json' };
+    try {
+        const key = localStorage.getItem('ddc_api_key');
+        if (key) headers['X-API-Key'] = key;
+    } catch (e) {}
+    return headers;
+}
+
+async function loadGlobalAnalytics() {
+    const domain = document.getElementById('anl-domain-filter')?.value || 'all';
+    const days = document.getElementById('anl-days-filter')?.value || '0';
+    const t0 = performance.now();
+
+    const params = new URLSearchParams({ limit: '5000' });
+    if (domain && domain !== 'all') params.set('domain', domain);
+    if (days && days !== '0') params.set('days', days);
+
+    try {
+        const res = await fetch(`/api/v1/warehouse/analytics?${params.toString()}`, {
+            headers: getAuthHeaders()
+        });
+        const elapsed = Math.round(performance.now() - t0);
+        const latEl = document.getElementById('anl-latency');
+        if (latEl) latEl.textContent = `${elapsed}ms`;
+
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        let payload = await res.json();
+        const srcCheck = payload?.analytics || payload || {};
+        if (!srcCheck.total_records && !srcCheck.total && window.DDC_DUMMY_DATA) {
+            const recs = window.DDC_DUMMY_DATA.records.filter(r => domain === 'all' || r.domain === domain);
+            const locMap = {}, pplMap = {}, kwMap = {}, dayMap = {}, platMap = {};
+            const sent = { positive: 0, neutral: 0, negative: 0 };
+            recs.forEach(r => {
+                locMap[r.location] = (locMap[r.location] || 0) + 1;
+                pplMap[r.source] = (pplMap[r.source] || 0) + 1;
+                platMap[r.platform] = (platMap[r.platform] || 0) + 1;
+                const d = (r.published_at || '').slice(0, 10);
+                if (d) dayMap[d] = (dayMap[d] || 0) + 1;
+                r.title.split(/\s+/).filter(w => w.length > 4).slice(0, 2).forEach(w => {
+                    const k = w.toLowerCase().replace(/[^a-z0-9#]/g, '');
+                    if (k) kwMap[k] = (kwMap[k] || 0) + 1;
+                });
+                if (r.sentiment === 'positive') sent.positive++;
+                else if (r.sentiment === 'negative') sent.negative++;
+                else sent.neutral++;
+            });
+            payload = {
+                total_records: recs.length,
+                locations: locMap,
+                people: pplMap,
+                keywords: kwMap,
+                timeline: dayMap,
+                sentiment: sent,
+                platforms: platMap,
+                viral: recs
+            };
+        }
+        lastAnalyticsPayload = payload;
+        renderAnalyticsCharts(payload);
+    } catch (err) {
+        const tbody = document.getElementById('anl-top-table-body');
+        if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-xs text-rose-400">Gagal memuat analitik: ${escapeHtml(err.message)}</td></tr>`;
+        }
+    }
+}
+
+async function anlSyncCsv() {
+    const btn = document.getElementById('btn-anl-sync');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Menyinkronkan...';
+    }
+    try {
+        const res = await fetch('/api/v1/warehouse/sync-csv', {
+            method: 'POST',
+            headers: getAuthHeaders()
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await loadGlobalAnalytics();
+    } catch (err) {
+        alert('Sinkronisasi CSV gagal: ' + err.message);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Sinkronkan CSV ke DB';
+        }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    try {
+        if (localStorage.getItem('ddc_sb_collapsed') === '1') {
+            document.body.classList.add('ddc-sb-collapsed');
+        }
+    } catch (e) {}
+    if (window.lucide) lucide.createIcons();
+    loadGlobalAnalytics();
+});
+</script>
 </body>
 </html>
