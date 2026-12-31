@@ -19,7 +19,6 @@ jobs:
     name: SonarQube
     environment: dev
     runs-on:
-      group: server local
       labels: [fedora]
     steps:
       - name: Checkout
@@ -111,7 +110,6 @@ jobs:
     name: CI
     needs: sonarqube
     runs-on:
-      group: server local
       labels: [self-hosted]
     steps:
       - name: Checkout
@@ -125,7 +123,6 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: ci
     runs-on:
-      group: server local
       labels: [fedora]
     steps:
       - name: Checkout
